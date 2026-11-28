@@ -19,7 +19,6 @@ themselves. Agents normally work on the runner and its tooling, not puzzle answe
 
 ## Version control and external access
 
-- Use `jj` for all version control; never run Git directly.
 - Never commit or push without the user's explicit approval. A request to organize
   or split changes permits the requested local history work; pushing still needs
   its own instruction.
@@ -31,8 +30,6 @@ themselves. Agents normally work on the runner and its tooling, not puzzle answe
 - Do not read, print or commit real inputs or session credentials. Keep inputs
   ignored by the existing directory/glob rules, not individual filename entries.
   The checked-in runner examples contain synthetic fixtures, not private inputs.
-- To inspect reported code issues, run `code_tickets` from the repository root.
-  `uuid list` is globally scoped; filter out unrelated projects.
 
 ## Runner entry points
 
