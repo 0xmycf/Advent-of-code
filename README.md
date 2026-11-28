@@ -2,6 +2,15 @@
 
 Isn't it the most wonderful and joyful time of the year?
 
+## Haskell runner
+
+See [the runner guide](runner/haskell/README.md) for Cabal commands, part filters,
+parallel tests, timeouts, and the shared library for future years.
+
+```sh
+cabal --config-file=runner/haskell/cabal.config run aoc --offline -- --year 2024
+```
+
 # 2025
 
 | Day | Language  | Solution | Reflection |

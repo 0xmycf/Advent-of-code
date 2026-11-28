@@ -5,6 +5,7 @@ import AOC.Runner.CLI (Command (..), commandParser, optionsParser)
 import AOC.Runner.Discovery
 import AOC.Runner.Display
 import AOC.Runner.Engine (runRunner)
+import AOC.Runner.Guide (guideText)
 import AOC.Runner.Process
 import AOC.Runner.Types
 import AOC.Solution qualified as AOC
@@ -35,10 +36,17 @@ main =
                 case AOC.tests puzzle of
                     Just action -> action
                     Nothing -> assertFailure "Test action was not registered"
+            , testCase "guide subcommand is parsed independently of puzzle options" $
+                case execParserPure defaultPrefs (info commandParser mempty) ["guide"] of
+                    Success Guide -> pure ()
+                    _ -> assertFailure "guide command rejected"
             , testCase "existing runner flags remain available without a subcommand" $
                 case execParserPure defaultPrefs (info commandParser mempty) ["--year", "2026", "--part", "b"] of
                     Success (Run options) -> selection options @?= Selection (Just 2026) Nothing (Just B)
                     _ -> assertFailure "existing flags rejected"
+            , testCase "embedded guide contains usage and the solution contract" $ do
+                assertBool "guide heading" ("# Haskell Advent of Code runner" `isInfixOf` guideText)
+                assertBool "solution contract" ("## Day contract" `isInfixOf` guideText)
             , testCase "future years and language directories, numerical ordering" $
                 withSystemTempDirectory "aoc-discovery" $ \root -> do
                     mapM_

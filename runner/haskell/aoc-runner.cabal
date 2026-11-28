@@ -4,7 +4,7 @@ version: 0.1.0.0
 synopsis: Parallel Advent of Code runner and reusable puzzle helpers
 license: CC-BY-NC-SA-4.0
 build-type: Simple
-extra-source-files: templates/Solution.hs, templates/YearMakefile
+extra-source-files: README.md, templates/Solution.hs, templates/YearMakefile
 
 common defaults
   default-language: GHC2021
@@ -26,6 +26,7 @@ library
     AOC.Runner.Process
     AOC.Runner.Engine
     AOC.Runner.CLI
+    AOC.Runner.Guide
     AOC.Runner.New
   build-depends:
     async, bytestring, containers, deepseq, directory, filepath, linear,
