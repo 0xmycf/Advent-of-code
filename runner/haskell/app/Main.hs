@@ -1,14 +1,20 @@
 -- | Cabal executable entry point.
 module Main (main) where
 
-import AOC.Runner.CLI (readOptions)
+import AOC.Runner.CLI (Command (..), readCommand)
 import AOC.Runner.Engine (runRunner)
+import AOC.Runner.New (newDay)
 import Control.Exception (IOException, catch, displayException)
 import Control.Monad (unless)
 import System.Exit (die, exitFailure)
 
--- | Parse puzzle filters, run selected parts/tests and fail on any unsuccessful job.
+-- | Parse a command and use a failing exit code on errors.
 main :: IO ()
 main =
-    (readOptions >>= runRunner >>= flip unless exitFailure)
+    (readCommand >>= executeCommand)
         `catch` (\problem -> die (displayException (problem :: IOException)))
+
+-- | Dispatch the new-day and puzzle-execution commands.
+executeCommand :: Command -> IO ()
+executeCommand (New options) = newDay options >>= flip unless exitFailure
+executeCommand (Run options) = runRunner options >>= flip unless exitFailure

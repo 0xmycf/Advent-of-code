@@ -1,7 +1,7 @@
 -- | Behavioural tests for discovery, execution, rendering and shared helpers.
 module Main (main) where
 
-import AOC.Runner.CLI (optionsParser)
+import AOC.Runner.CLI (Command (..), commandParser, optionsParser)
 import AOC.Runner.Discovery
 import AOC.Runner.Display
 import AOC.Runner.Engine (runRunner)
@@ -11,6 +11,7 @@ import AOC.Solution qualified as AOC
 import Control.Concurrent.Async (concurrently)
 import Data.List (isInfixOf, nub)
 import Lib qualified
+import NewSpec qualified
 import Options.Applicative (ParserResult (..), defaultPrefs, execParserPure, info)
 import Search qualified
 import System.Directory (createDirectoryIfMissing, doesFileExist)
@@ -28,11 +29,16 @@ main =
         testGroup
             "runner"
             [ TestInputSpec.tests
+            , NewSpec.tests
             , testCase "solution tests accept an arbitrary IO action" $ do
                 let puzzle = AOC.withTests (pure ()) (AOC.solution length length)
                 case AOC.tests puzzle of
                     Just action -> action
                     Nothing -> assertFailure "Test action was not registered"
+            , testCase "existing runner flags remain available without a subcommand" $
+                case execParserPure defaultPrefs (info commandParser mempty) ["--year", "2026", "--part", "b"] of
+                    Success (Run options) -> selection options @?= Selection (Just 2026) Nothing (Just B)
+                    _ -> assertFailure "existing flags rejected"
             , testCase "future years and language directories, numerical ordering" $
                 withSystemTempDirectory "aoc-discovery" $ \root -> do
                     mapM_

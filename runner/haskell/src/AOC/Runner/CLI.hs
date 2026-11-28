@@ -1,9 +1,25 @@
 -- | Validated command-line parsing for the year-independent runner.
-module AOC.Runner.CLI (readOptions, optionsParser) where
+module AOC.Runner.CLI (Command (..), commandParser, readCommand, optionsParser, readOptions) where
 
+import AOC.Runner.New (NewOptions (..))
 import AOC.Runner.Types
 import Options.Applicative
 import Text.Read (readMaybe)
+
+-- | Scaffold a day or run selected puzzles.
+data Command = New NewOptions | Run Options deriving (Eq, Show)
+
+-- | Parse the new-day command or a flag-only puzzle invocation.
+commandParser :: Parser Command
+commandParser =
+    hsubparser
+        ( command "new" (info ((New <$> newOptionsParser) <**> helper) (progDesc "Create a Haskell day and download its available input"))
+        )
+        <|> (Run <$> optionsParser)
+
+-- | Read a user command and handle usage errors/help before doing any work.
+readCommand :: IO Command
+readCommand = execParser (info (commandParser <**> helper) (fullDesc <> progDesc "Run, scaffold and test Haskell Advent of Code solutions"))
 
 -- | Parse CLI flags, defaults and help; invalid values are rejected before I/O.
 readOptions :: IO Options
@@ -47,3 +63,12 @@ parsePart "a" = Right A
 parsePart "b" = Right B
 parsePart _ = Left "Expected part a or b"
 
+-- | Parse a selected AoC day; file paths are relative to the chosen repository root.
+newOptionsParser :: Parser NewOptions
+newOptionsParser =
+    NewOptions
+        <$> strOption (long "root" <> value "." <> metavar "DIR" <> help "Puzzle repository root")
+        <*> option (eitherReader (boundedNumber 2015 999999999)) (long "year" <> metavar "YEAR")
+        <*> option (eitherReader (boundedNumber 1 25)) (long "day" <> metavar "DAY")
+        <*> strOption (long "cookie-file" <> value "cookie.txt" <> metavar "FILE" <> help "Root-relative session-token file; sent only to adventofcode.com")
+        <*> switch (long "no-input" <> help "Create the scaffold without reading credentials or downloading input")
