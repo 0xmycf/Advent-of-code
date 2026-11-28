@@ -1,0 +1,3 @@
+packages: runner/haskell
+-- Never fetch dependencies implicitly; use packages already installed locally.
+active-repositories: :none

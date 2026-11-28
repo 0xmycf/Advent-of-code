@@ -1,0 +1,17 @@
+cabal-version: 3.0
+name: aoc-runner
+version: 0.1.0.0
+synopsis: Parallel Advent of Code runner and reusable puzzle helpers
+license: CC-BY-NC-SA-4.0
+build-type: Simple
+
+common defaults
+  default-language: GHC2021
+  ghc-options: -Wall -Wcompat -Wmissing-export-lists -Wmissing-signatures
+  build-depends: base >=4.17 && <5
+
+library
+  import: defaults
+  hs-source-dirs: src
+  exposed-modules: Search, Lib, Finite, Debug
+  build-depends: containers, linear, parsec
