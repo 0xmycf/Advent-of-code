@@ -1,13 +1,3 @@
+# Archived project: override its former Stack cradle and ignore files in HLS.
 cradle:
-  stack:
-    - path: "./src"
-      component: "aoc22:lib"
-
-    - path: "./app/Main.hs"
-      component: "aoc22:exe:aoc22-exe"
-
-    - path: "./test"
-      component: "aoc22:test:aoc22-test"
-
-    - path: "./bench/Bench.hs"
-      component: "aoc22:bench:aoc22-bench"
+  none:

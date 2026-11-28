@@ -1,0 +1,15 @@
+# Day-local modules need their own targets, with the shared Cabal library available.
+cradle:
+  bios:
+    # HLS may start in a year directory. Locate the helper from the source path.
+    shell: |
+      directory=$(CDPATH= cd -- "$(dirname -- "$HIE_BIOS_ARG")" && pwd)
+      while [ ! -x "$directory/runner/haskell/hie-bios" ]; do
+        parent=$(dirname -- "$directory")
+        if [ "$parent" = "$directory" ]; then
+          echo "Cannot find runner/haskell/hie-bios above $HIE_BIOS_ARG" >&2
+          exit 1
+        fi
+        directory=$parent
+      done
+      exec "$directory/runner/haskell/hie-bios" "$HIE_BIOS_ARG"
