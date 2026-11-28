@@ -13,5 +13,37 @@ common defaults
 library
   import: defaults
   hs-source-dirs: src
-  exposed-modules: Search, Lib, Finite, Debug
-  build-depends: containers, linear, parsec
+  exposed-modules:
+    AOC.Solution
+    Search
+    Lib
+    Finite
+    Debug
+    AOC.Runner.Types
+    AOC.Runner.Discovery
+    AOC.Runner.Display
+    AOC.Runner.Process
+    AOC.Runner.Engine
+    AOC.Runner.CLI
+  build-depends:
+    async, bytestring, containers, deepseq, directory, filepath, linear,
+    mtl, optparse-applicative, parsec, process, stm, tasty, temporary,
+    text, unix, ansi-terminal, split, vector, tasty-hunit, file-embed, QuickCheck, HUnit, time
+
+executable aoc
+  import: defaults
+  hs-source-dirs: app
+  main-is: Main.hs
+  ghc-options: -threaded -rtsopts -with-rtsopts=-N
+  build-depends: aoc-runner
+
+test-suite runner-tests
+  import: defaults
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: Spec.hs
+  other-modules: TestInputSpec
+  ghc-options: -threaded
+  build-depends:
+    aoc-runner, tasty, tasty-hunit, temporary, directory, filepath,
+    async, optparse-applicative, time
