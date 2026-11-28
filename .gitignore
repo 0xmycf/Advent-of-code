@@ -571,3 +571,13 @@ gradle-app.setting
 2020/
 input/
 day*.txt
+
+# Nix runner build outputs
+/result
+/result-*
+/runner/haskell/result
+/runner/haskell/result-*
+
+# Advent of Code session tokens and source-local real inputs in any numeric year
+cookie.txt
+/[0-9]*/**/input.txt
