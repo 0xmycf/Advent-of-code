@@ -1,6 +1,8 @@
+{-# LANGUAGE DerivingStrategies #-}
+
 -- | Reusable parsing, grids, collection and numeric helpers from 2022/2023.
-module Lib (
-    Point,
+module Lib
+  ( Point,
     Point3,
     IdentityParser,
     Parser,
@@ -13,6 +15,10 @@ module Lib (
     int,
     maskChar,
     frequencyMap,
+    FrequencyMap,
+    newFrequencyMap,
+    mostCommon,
+    leastCommon,
     binToDec,
     getNeighbors2D,
     getNeighbors3D,
@@ -30,22 +36,23 @@ module Lib (
     intersections,
     (/\),
     (\/),
-) where
+  )
+where
 
+import Data.Bifunctor (Bifunctor, bimap)
 import Data.Bits (Bits (shiftL, (.|.)))
 import Data.Char (ord)
 import Data.Foldable (toList)
 import Data.Functor.Identity (Identity)
-
+import Data.List (sortBy)
+import Data.List qualified as List
 import Data.Map (Map)
+import Data.Map qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
-
-import Data.Bifunctor (Bifunctor, bimap)
-import Data.List qualified as List
-import Data.Map qualified as Map
 import Linear (V2 (V2))
 import Linear.V3 (V3 (..))
+import Test.QuickCheck (Function)
 import Text.Parsec qualified as Parsec
 
 -- | A two-dimensional integer grid coordinate.
@@ -79,28 +86,26 @@ mapIdx f l = zipWith f l [0 ..]
 commaListParser :: String -> IO (Either Parsec.ParseError [Int])
 commaListParser s = fmap (fmap read) . parse (Parsec.sepBy (Parsec.many1 Parsec.digit) (Parsec.char ',')) <$> readFile s
 
-{- | Parses a grid
-  Grid is indexed like a matrix
-  Grid looks like this:
-  (0,0) (0,1) (0,2) ...
-  (1,0) (1,1) (1,2) ...
-  ...
--}
+-- | Parses a grid
+--  Grid is indexed like a matrix
+--  Grid looks like this:
+--  (0,0) (0,1) (0,2) ...
+--  (1,0) (1,1) (1,2) ...
+--  ...
 gridParser :: (Char -> a) -> [String] -> Map Point a
 gridParser f = Map.fromList . concat . mapIdx (\a idx1 -> mapIdx (\b idx2 -> (V2 idx1 idx2, f b)) a)
 
 -- | parses an integer
 int :: (Num i, Read i) => Parser s i
 int = do
-    sign <- Parsec.option "" (Parsec.string "-")
-    digits <- Parsec.many1 Parsec.digit
-    pure (read (sign ++ digits))
+  sign <- Parsec.option "" (Parsec.string "-")
+  digits <- Parsec.many1 Parsec.digit
+  pure (read (sign ++ digits))
 
-{- | Creates a bitmask out of the char using the ord function.
-
->>> ord 'a'
-97
--}
+-- | Creates a bitmask out of the char using the ord function.
+--
+-- >>> ord 'a'
+-- 97
 maskChar :: Integer -> Char -> Integer
 maskChar acc c = acc .|. 1 `shiftL` (ord c - 97)
 
@@ -108,16 +113,42 @@ maskChar acc c = acc .|. 1 `shiftL` (ord c - 97)
 frequencyMap :: (Foldable f, Ord a) => f a -> Map a Int
 frequencyMap = Map.fromListWith (+) . map (\x -> (x, 1)) . toList
 
-{- | Converts a binary string to a decimal integer
-Example: 10101
-2^0 * 1 + 2^1 * 0 + 2^2 * 1 + 2^3 * 0 + 2^4 * 1 = 1 + 4 + 16 = 21
-sum_{i=0}{j-1}(2^i * x)
- where
-  j is the length bitstring
-  x is the ith digit of the bitstring
-Figured the correct syntax with a bit of help from here:
-https://stackoverflow.com/questions/44217310/convert-binary-string-to-integer-value-using-first-order-functions
--}
+newtype FrequencyMap a = FrequencyMap {freqmap :: Map a Int}
+  deriving newtype (Show)
+
+-- | Making a new frequency map
+newFrequencyMap :: (Foldable f, Ord a) => f a -> FrequencyMap a
+newFrequencyMap = FrequencyMap . Map.fromListWith (+) . map (\x -> (x, 1)) . toList
+
+mostX :: FrequencyMap a -> (Int -> Int -> Ordering) -> [a]
+mostX FrequencyMap {freqmap} comp = map fst $ sortBy (\(_, a) (_, b) -> comp a b) $ Map.toList freqmap
+
+mostCommon :: FrequencyMap a -> Maybe Int -> [a]
+mostCommon freqmap opt =
+  ( case opt of
+      Nothing -> id
+      Just n -> take n
+  )
+    $ mostX freqmap compare
+
+leastCommon :: FrequencyMap a -> Maybe Int -> [a]
+leastCommon freqmap opt =
+  ( case opt of
+      Nothing -> id
+      Just n -> take n
+  )
+    $ mostX freqmap
+    $ flip compare
+
+-- | Converts a binary string to a decimal integer
+-- Example: 10101
+-- 2^0 * 1 + 2^1 * 0 + 2^2 * 1 + 2^3 * 0 + 2^4 * 1 = 1 + 4 + 16 = 21
+-- sum_{i=0}{j-1}(2^i * x)
+-- where
+--  j is the length bitstring
+--  x is the ith digit of the bitstring
+-- Figured the correct syntax with a bit of help from here:
+-- https://stackoverflow.com/questions/44217310/convert-binary-string-to-integer-value-using-first-order-functions
 binToDec :: String -> Int
 binToDec xs = go (0 :: Integer) (reverse xs)
   where
@@ -131,9 +162,9 @@ getNeighbors2D (V2 a b) = [V2 a (b - 1), V2 (a + 1) b, V2 a (b + 1), V2 (a - 1) 
 -- | gets parallel (to x/y/z axis) perpendicular vectors to the input Coordinate
 getNeighbors3D :: (Num a) => V3 a -> [V3 a]
 getNeighbors3D (V3 a b c) =
-    [V3 (a + x) b c | x <- [1, -1]]
-        ++ [V3 a (b + y) c | y <- [1, -1]]
-        ++ [V3 a b (c + z) | z <- [1, -1]]
+  [V3 (a + x) b c | x <- [1, -1]]
+    ++ [V3 a (b + y) c | y <- [1, -1]]
+    ++ [V3 a b (c + z) | z <- [1, -1]]
 
 -- | Return all 27 positions in the 3D cube around the input, including its centre.
 getAllNeighborsIncludingCenter3D :: (Num a) => V3 a -> [V3 a]
@@ -151,35 +182,31 @@ getAllNeighborsIncludingCenter2D (V2 a b) = [V2 x y | x <- [a - 1, a, a + 1], y 
 updiv :: (Integral a) => a -> a -> a
 updiv a b = if a `mod` b == 0 then a `div` b else (a `div` b) + 1
 
-{- | unsafe split of a list into chunks of provided size
-throws an error if n < 1
--}
+-- | unsafe split of a list into chunks of provided size
+-- throws an error if n < 1
 groupN :: Int -> [a] -> [[a]]
 groupN _ [] = []
 groupN n l
-    | n > 0 = take n l : groupN n (drop n l)
-    | otherwise = error "Negative or zero n"
+  | n > 0 = take n l : groupN n (drop n l)
+  | otherwise = error "Negative or zero n"
 
-{- | safely splits a list into chunks of the provided Int = n
-returns Nothing if the list is not evenly divisible by n or n < 1
--}
+-- | safely splits a list into chunks of the provided Int = n
+-- returns Nothing if the list is not evenly divisible by n or n < 1
 groupNs :: Int -> [a] -> Maybe [[a]]
 groupNs n l
-    | n > 0
-        && length l `mod` n == 0 =
-        Just $ groupN n l
-    | otherwise = Nothing
+  | n > 0
+      && length l `mod` n == 0 =
+      Just $ groupN n l
+  | otherwise = Nothing
 
-{- | converts a list of exactly 2 elements into a tuple
-returns Nothing if the list is bigger or smaller than 2
--}
+-- | converts a list of exactly 2 elements into a tuple
+-- returns Nothing if the list is bigger or smaller than 2
 tuple2 :: [a] -> Maybe (a, a)
 tuple2 [a, b] = Just (a, b)
 tuple2 _ = Nothing
 
-{- | converts a list of exactly 3 elements into a tuple
-returns Nothing if the list is bigger or smaller than 3
--}
+-- | converts a list of exactly 3 elements into a tuple
+-- returns Nothing if the list is bigger or smaller than 3
 tuple3 :: [a] -> Maybe (a, a, a)
 tuple3 [a, b, c] = Just (a, b, c)
 tuple3 _ = Nothing
@@ -188,18 +215,16 @@ tuple3 _ = Nothing
 takeWhileOneMore :: (a -> Bool) -> [a] -> [a]
 takeWhileOneMore p = foldr (\x ys -> if p x then x : ys else [x]) []
 
-{- | Makes a list of the arguments.
-  If the the first arguemnt is higher it flips them.
-
-  # Examples
-  range 3 0 == [0..3] == range 0 3
--}
+-- | Makes a list of the arguments.
+--  If the the first arguemnt is higher it flips them.
+--
+--  # Examples
+--  range 3 0 == [0..3] == range 0 3
 range :: (Ord a, Enum a) => a -> a -> [a]
 range x y = if x <= y then [x .. y] else [y .. x]
 
-{- | Shorthand for bimap f f
-Same as join bimap
--}
+-- | Shorthand for bimap f f
+-- Same as join bimap
 both :: (Bifunctor p) => (c -> d) -> p c c -> p d d
 both f = bimap f f
 
