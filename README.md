@@ -15,7 +15,7 @@ cabal --config-file=runner/haskell/cabal.config run aoc --offline -- --year 2024
 
 | Day | Language  | Solution | Reflection |
 |-----|-----------|----------|------------|
-| 1   | Haskell   | [Click me](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day01/Solution.hs)        | -          |
+| 1   | Haskell   | [Click me](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day01/haskell/Solution.hs)        | -          |
 
 # 2025
 
