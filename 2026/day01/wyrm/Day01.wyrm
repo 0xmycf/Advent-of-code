@@ -1,0 +1,87 @@
+ffi 'js' at "./exit.js" panic :: ('a) -> Unit
+ffi 'js' at "./exit.js" any_with :: ('a, List('a), ('a, 'a) -> Bool) -> Bool
+
+let input := case read_file("../../input/day01.txt")
+// let input := case read_file("../haskell/test.txt")
+  | Ok(s) -> s
+  | Err(err) -> _ := panic(err), ""
+
+// print(input)
+
+let numbers :=
+  split := split_str(input, "\n")
+  mapped := map((str) -> parse_int(str), split)
+  filtered := filter((x) -> x != None, mapped)
+  map((x) -> case x | Some(x) -> x | _ -> _:=panic("cannot happen") 0, filtered )
+
+let get_count := (needle, haystack) ->
+  count := ref 0
+  go := (needle, haystack) ->
+    map((x) -> if x == needle then _:=count <- !count + 1, () else (), haystack)
+    // case haystack
+    //   | x:xs ->
+    //     if x == needle
+    //     then _:=count <- !count + 1, get_count(needle, xs)
+    //     else get_count(needle, xs)
+    //   | [] -> !count
+  _:=go(needle, haystack)
+  !count
+
+
+let counts := (ls) ->
+  mapped := map((x) -> {elem:=x, count:= get_count(x, ls)}, ls)
+  // current := ref { num:=-1, count := -1}
+  dups := fold((a,b) ->
+        current := b
+        same := filter((x) -> x.elem == current.elem, mapped)
+        combined_count := fold((a,b) -> a + b.count, 0, same)
+        elem := { count := combined_count | current }
+        if any_with(elem, a, (a,b) -> a == b)
+        then a else elem : a
+      , [], mapped)
+  filter((a) -> true, dups)
+
+
+let max3 := (ls) ->
+  def := {elem:= -1, count:= -1}
+  max := ref { one:= def, two := def, three := def }
+  update := (max, test) ->
+    smaller := if max.one.count <= max.two.count then max.one else max.two
+    smallest := if max.three.count < smaller.count then max.three else smaller
+    if test.count <= smallest.count then max
+    else if max.one.count == smallest.count then { one := test | max }
+    else if max.two.count == smallest.count then { two := test | max }
+    else { three := test | max }
+  go := (ls) ->
+    map((e) -> new:=update(!max,e)
+              _:= max <- new, (),
+        ls)
+  _:= go(ls)
+  !max
+
+let () :=
+  counts := counts(numbers)
+  result := max3(counts)
+  print(result.one.elem * result.two.elem * result.three.elem)
+
+let min3 := (ls) ->
+    def := {elem:= -1, count:= 1000000}
+    max := ref { one:= def, two := def, three := def }
+    update := (max, test) ->
+      smaller := if max.one.count >= max.two.count then max.one else max.two
+      smallest := if max.three.count > smaller.count then max.three else smaller
+      if test.count >= smallest.count then max
+      else if max.one.count == smallest.count then { one := test | max }
+      else if max.two.count == smallest.count then { two := test | max }
+      else { three := test | max }
+    go := (ls) ->
+      map((e) -> new:=update(!max,e)
+                _:= max <- new, (),
+          ls)
+    _:= go(ls)
+    !max
+
+let () :=
+  counts := counts(numbers)
+  result := min3(counts)
+  print(result.one.elem * result.two.elem * result.three.elem)
