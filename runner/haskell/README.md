@@ -835,7 +835,7 @@ can import them directly:
 | Module | Contents and compatibility |
 | --- | --- |
 | `Search` | `bfs`, `bfsParents`, `bfsWithCount`; paths remain **goal to start**, as in 2022/2023. Duplicate neighbours are enqueued only once. The count excludes the start and discovered goal nodes. |
-| `Lib` | Megaparsec helpers, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, chunking, tuples, ranges and set operations. `groupNs n []` correctly returns `Just []` for positive `n`. |
+| `Lib` | Megaparsec helpers, `FromChar`/`FromString` parsing classes, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, chunking, tuples, ranges and set operations. `groupNs n []` correctly returns `Just []` for positive `n`. |
 | `Finite` | Earlier bounded natural/day-index helpers, retaining the original attribution and partial out-of-range behavior. |
 | `Debug` | `js` and `ghciSol` for interactive debugging. |
 | `AOC.Solution` | The year-independent part and test registration contract. |

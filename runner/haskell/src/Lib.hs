@@ -7,6 +7,8 @@ module Lib
     IdentityParser,
     Parser,
     Parser',
+    FromChar (..),
+    FromString (..),
     getLines,
     parse,
     mapIdx,
@@ -71,6 +73,30 @@ type Parser errorComponent result = MP.Parsec errorComponent String result
 
 -- | String parser without custom errors.
 type Parser' = MP.Parsec Void String
+
+-- | Types parsed from a single character; instances provide 'fromChar'.
+class FromChar a where
+  -- | Parse a character, describing a rejected one in 'Left'.
+  fromChar :: Char -> Either String a
+
+  -- | Like 'fromChar', but calls 'error' on rejected characters.
+  fromCharUnsafe :: Char -> a
+  fromCharUnsafe c =
+    case fromChar c of
+      Left err -> error $ "Got " ++ err
+      Right ok -> ok
+
+-- | Types parsed from a whole string; instances provide 'fromString'.
+class FromString a where
+  -- | Parse a string, describing a rejected one in 'Left'.
+  fromString :: String -> Either String a
+
+  -- | Like 'fromString', but calls 'error' on rejected strings.
+  fromStringUnsafe :: String -> a
+  fromStringUnsafe s =
+    case fromString s of
+      Left err -> error $ "Got " ++ err
+      Right ok -> ok
 
 -- | Read the lines of a file.
 getLines :: FilePath -> IO [String]

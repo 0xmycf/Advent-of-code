@@ -1,9 +1,12 @@
 -- | Shared parser helpers use Megaparsec while preserving their value semantics.
 module ParserSpec (tests) where
 
+import Control.Exception (ErrorCall (..), evaluate, try)
+import Data.Char (isAlpha)
 import Data.List (isInfixOf)
 import Data.Text qualified as T
 import Data.Void (Void)
+import Lib (FromChar (..), FromString (..))
 import Lib qualified
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -27,6 +30,16 @@ tests = testGroup "Megaparsec helpers"
         case Lib.parse (Lib.int :: Lib.Parser' Int) "--1" of
             Left problem -> assertBool "source position" ("(source):1:2" `isInfixOf` MP.errorBundlePretty problem)
             Right _ -> assertFailure "Malformed sign was accepted"
+    , testCase "FromChar derives its unsafe variant from the checked one" $ do
+        fromChar 'x' @?= Right (Letter 'x')
+        fromCharUnsafe 'x' @?= Letter 'x'
+        result <- try (evaluate (fromCharUnsafe '1' :: Letter))
+        assertError "Got digit" result
+    , testCase "FromString derives its unsafe variant from the checked one" $ do
+        fromString "ab" @?= Right (Word2 "ab")
+        fromStringUnsafe "ab" @?= Word2 "ab"
+        result <- try (evaluate (fromStringUnsafe "abc" :: Word2))
+        assertError "Got length" result
     , testCase "comma-list files return values or parse failures" $
         withSystemTempDirectory "aoc-megaparsec" $ \root -> do
             let path = root </> "sample.txt"
@@ -36,3 +49,23 @@ tests = testGroup "Megaparsec helpers"
             result <- Lib.commaListParser path
             assertBool "malformed list" (case result of Left _ -> True; Right _ -> False)
     ]
+
+-- | Minimal 'FromChar' instance accepting letters.
+newtype Letter = Letter Char
+    deriving (Eq, Show)
+
+instance FromChar Letter where
+    fromChar c = if isAlpha c then Right (Letter c) else Left "digit"
+
+-- | Minimal 'FromString' instance accepting two characters.
+newtype Word2 = Word2 String
+    deriving (Eq, Show)
+
+instance FromString Word2 where
+    fromString s = if length s == 2 then Right (Word2 s) else Left "length"
+
+-- | Require an 'error' call carrying the expected message.
+assertError :: String -> Either ErrorCall a -> Assertion
+assertError expected = \case
+    Left (ErrorCall message) -> message @?= expected
+    Right _ -> assertFailure "Expected an error call"

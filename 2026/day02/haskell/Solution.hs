@@ -1,21 +1,33 @@
+{-
+== 2026 -- Day 02 ==
+Benchmarks: benchmarking Part A
+  time                 22.46 μs   (22.35 μs .. 22.57 μs)
+                       1.000 R²   (1.000 R² .. 1.000 R²)
+  mean                 22.35 μs   (22.27 μs .. 22.45 μs)
+  std dev              310.0 ns   (256.8 ns .. 375.9 ns)
+  
+  benchmarking Part B
+  time                 63.67 μs   (63.05 μs .. 64.25 μs)
+                       0.999 R²   (0.999 R² .. 1.000 R²)
+  mean                 62.87 μs   (62.52 μs .. 63.28 μs)
+  std dev              1.224 μs   (1.008 μs .. 1.580 μs)
+  variance introduced by outliers: 15% (moderately inflated) [took 10.31s]
+-}
 -- | Advent of Code 2026, day 02.
 module Solution (solution) where
 
 import AOC.Solution qualified as AOC
-import Control.Monad (forM_, join, when)
-import Control.Monad.State (MonadState (get, put), State, execState, gets)
+import Control.Monad (forM_, when)
+import Control.Monad.State (MonadState (get), State, execState, gets)
 import Criterion.Main (bench, defaultMain, nf)
-import Data.Aeson (fromEncoding)
 import Data.List (stripPrefix)
 import Data.List.Split (splitOn)
 import Data.Map (Map)
 import Data.Map qualified as Map
-import Data.Maybe (fromJust, isJust)
-import Debug.Trace (traceM, traceShow)
 import GHC.Generics (Generic)
-import Lib (frequencyMap)
-import Optics
-import Optics.State.Operators
+import Lib (FromChar (fromChar, fromCharUnsafe), frequencyMap)
+import Optics (ix, (%~), (&), (^.))
+import Optics.State.Operators ((%=), (.=))
 
 solution :: AOC.Solution
 solution =
@@ -27,7 +39,8 @@ solution =
         (AOC.solution partA partB)
     )
 
-lenInst :: Int = 6
+lenInst :: Int
+lenInst = 6
 
 --          0   1   2   3   4   5
 data Inst = R | O | Y | G | B | V
@@ -74,10 +87,9 @@ initial inst mp = S 0 inst mp
 moveS :: Inst -> State S ()
 moveS i = do
   s <- get
-  let moveResult = move MoveRequest {_at = s ^. #_pos, _target = i}
-  #_totalSteps %= (+ moveResult ^. #_steps)
-  #_pos .= moveResult ^. #_result
-  s' <- get
+  let result = move MoveRequest {_at = s ^. #_pos, _target = i}
+  #_totalSteps %= (+ result ^. #_steps)
+  #_pos .= result ^. #_result
   pure ()
 
 moveAll :: [Inst] -> Int
@@ -113,9 +125,9 @@ getHighest inst = do
     tryAll (x : xs) mp =
       case Map.lookup x mp of
         Nothing -> tryAll (xs) mp
-        Just x | x <= 0 -> tryAll xs mp
+        Just n | n <= 0 -> tryAll xs mp
         Just _ -> Just x
-    tryAll [] mp = Nothing
+    tryAll [] _ = Nothing
 
 run :: State S ()
 run = do
@@ -146,8 +158,8 @@ tests :: String -> IO ()
 tests contents =
   let cases = parseTests contents
    in forM_ cases $ \c -> do
-        let run = moveAll (c ^. #_program)
-        when (run /= c ^. #_expected) (fail ("Got " ++ show run ++ " But expected " ++ show (c ^. #_expected) ++ " for " ++ pretty (c ^. #_program)))
+        let got = moveAll (c ^. #_program)
+        when (got /= c ^. #_expected) (fail ("Got " ++ show got ++ " But expected " ++ show (c ^. #_expected) ++ " for " ++ pretty (c ^. #_program)))
   where
     parseTests :: String -> [TestCase]
     parseTests s =
@@ -155,27 +167,16 @@ tests contents =
           p = \line ->
             let stripped = stripPrefix line "partb"
              in case stripped of
-                  Nothing -> let [prog, count] = splitOn ":" line in TestCase A (parse prog) (read @Int count)
-                  Just rest -> let [prog, count] = splitOn ":" line in TestCase Bb (parse prog) (read @Int count)
+                  Nothing -> case splitOn ":" line of
+                    [prog, count] -> TestCase A (parse prog) (read @Int count)
+                    _ -> error ("Malformed test line: " ++ line)
+                  Just _ -> case splitOn ":" line of
+                    [prog, count] -> TestCase Bb (parse prog) (read @Int count)
+                    _ -> error ("Malformed test line: " ++ line)
        in map p ls
     pretty :: [Inst] -> String
     pretty insts = let p = map show insts in mconcat p
 
-{-
-== 2026 -- Day 02 ==
-Benchmarks: benchmarking Part A
-  time                 23.62 μs   (23.45 μs .. 23.79 μs)
-                        1.000 R²   (1.000 R² .. 1.000 R²)
-  mean                 23.50 μs   (23.39 μs .. 23.61 μs)
-  std dev              381.6 ns   (323.4 ns .. 457.5 ns)
-  variance introduced by outliers: 12% (moderately inflated)
-
-  benchmarking Part B
-  time                 62.73 μs   (62.13 μs .. 63.33 μs)
-                        0.999 R²   (0.999 R² .. 1.000 R²)
-  mean                 62.73 μs   (62.32 μs .. 63.09 μs)
-  std dev              1.249 μs   (1.093 μs .. 1.423 μs)
-  variance introduced by outliers: 16% (moderately inflated) [took 10.28s] -}
 benches :: String -> IO ()
 benches input =
   defaultMain
@@ -184,32 +185,6 @@ benches input =
     ]
 
 -- INSTANCES --------------------------------------------------------------------------------
-
-class FromChar a where
-  fromChar :: Char -> Either String a
-  fromCharUnsafe :: Char -> a
-  fromCharUnsafe c =
-    case fromChar c of
-      Left err -> error $ "Got " ++ err
-      Right ok -> ok
-
-class FromString a where
-  fromString :: String -> Either String a
-  fromStringUnsafe :: String -> a
-  fromStringUnsafe s =
-    case fromString s of
-      Left err -> error $ "Got " ++ err
-      Right ok -> ok
-
-instance FromString Inst where
-  fromString = \case
-    "r" -> Right R
-    "o" -> Right O
-    "y" -> Right Y
-    "g" -> Right G
-    "b" -> Right B
-    "v" -> Right V
-    s -> Left s
 
 instance FromChar Inst where
   fromChar = \case
