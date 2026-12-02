@@ -14,6 +14,7 @@ module Lib
     mapIdx,
     commaListParser,
     gridParser,
+    pointsWhere,
     int,
     maskChar,
     frequencyMap,
@@ -122,6 +123,18 @@ commaListParser s = fmap (fmap read) . parse (MP.sepBy (MP.some MC.digitChar) (M
 --  ...
 gridParser :: (Char -> a) -> [String] -> Map Point a
 gridParser f = Map.fromList . concat . mapIdx (\a idx1 -> mapIdx (\b idx2 -> (V2 idx1 idx2, f b)) a)
+
+-- | The points of a grid whose position and character satisfy the predicate.
+-- Points are indexed as in 'gridParser'.
+pointsWhere :: (Point -> Char -> Bool) -> [String] -> Set Point
+pointsWhere p grid =
+  Set.fromList
+    [ point
+    | (row, line) <- zip [0 ..] grid,
+      (col, char) <- zip [0 ..] line,
+      let point = V2 row col,
+      p point char
+    ]
 
 -- | parses an integer
 int :: (Num i, Read i, Ord e) => Parser e i

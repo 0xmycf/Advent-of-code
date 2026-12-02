@@ -423,6 +423,7 @@ projects retain their own manifests and implementations.
 
 | Purpose | Packages available directly |
 | --- | --- |
+| Finite types and folds | `finite-typelits`, `finitary`, `foldl` |
 | Grids, vectors and matrices | `linear`, `vector`, `vector-algorithms`, `vector-sized`, `bitvec`, `matrix` |
 | Optics | `optics`, `generic-lens` |
 | Collections, queues and ranges | `containers`, `unordered-containers`, `nonempty-containers`, `hashable`, `psqueues`, `range`, `data-interval`, `extended-reals` |
@@ -835,8 +836,7 @@ can import them directly:
 | Module | Contents and compatibility |
 | --- | --- |
 | `Search` | `bfs`, `bfsParents`, `bfsWithCount`; paths remain **goal to start**, as in 2022/2023. Duplicate neighbours are enqueued only once. The count excludes the start and discovered goal nodes. |
-| `Lib` | Megaparsec helpers, `FromChar`/`FromString` parsing classes, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, chunking, tuples, ranges and set operations. `groupNs n []` correctly returns `Just []` for positive `n`. |
-| `Finite` | Earlier bounded natural/day-index helpers, retaining the original attribution and partial out-of-range behavior. |
+| `Lib` | Megaparsec helpers, `FromChar`/`FromString` parsing classes, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, `pointsWhere` grid point sets, chunking, tuples, ranges and set operations. `groupNs n []` correctly returns `Just []` for positive `n`. |
 | `Debug` | `js` and `ghciSol` for interactive debugging. |
 | `AOC.Solution` | The year-independent part and test registration contract. |
 
@@ -855,8 +855,9 @@ returned points are preserved.
 These helpers were inventoried from the identical 2022/2023 libraries; the old
 projects keep their own copies to preserve their builds. The 2019 helpers are
 an older subset; notably, its grid coordinates were one-based, while the shared
-library follows the zero-based 2022/2023 convention. `Finite` retains its
-BSD3 attribution header. Repository licensing otherwise follows the root README.
+library follows the zero-based 2022/2023 convention. The runner now uses the upstream
+Finite/Finitary packages; historical copies retain their attribution headers.
+Repository licensing otherwise follows the root README.
 
 An unadapted standalone `.hs` entry can be run explicitly with `--legacy`. It is
 compiled and its original `main` runs, returning combined output and one wall

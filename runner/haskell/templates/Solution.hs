@@ -5,7 +5,13 @@ import AOC.Solution qualified as AOC
 
 solution :: AOC.Solution
 solution =
-  AOC.withBenchmarks benches (AOC.withTestInput "./input.test.txt" tests (AOC.solution partA partB))
+  AOC.withBenchmarks
+    benches
+    ( AOC.withTestInput
+        "./input.test.txt"
+        tests
+        (AOC.solution partA partB)
+    )
 
 partA, partB :: String -> Int
 partA = undefined

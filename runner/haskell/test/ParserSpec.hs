@@ -3,11 +3,13 @@ module ParserSpec (tests) where
 
 import Control.Exception (ErrorCall (..), evaluate, try)
 import Data.Char (isAlpha)
+import Data.Foldable (toList)
 import Data.List (isInfixOf)
 import Data.Text qualified as T
 import Data.Void (Void)
 import Lib (FromChar (..), FromString (..))
 import Lib qualified
+import Linear.V2 (V2 (V2))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -40,6 +42,11 @@ tests = testGroup "Megaparsec helpers"
         fromStringUnsafe "ab" @?= Word2 "ab"
         result <- try (evaluate (fromStringUnsafe "abc" :: Word2))
         assertError "Got length" result
+    , testCase "pointsWhere selects grid points by position and character" $ do
+        let grid = ["#.#", "", ".#"]
+        toList (Lib.pointsWhere (\_ c -> c == '#') grid) @?= [V2 0 0, V2 0 2, V2 2 1]
+        toList (Lib.pointsWhere (\(V2 row _) c -> row > 0 && c == '.') grid) @?= [V2 2 0]
+        toList (Lib.pointsWhere (\_ _ -> True) []) @?= []
     , testCase "comma-list files return values or parse failures" $
         withSystemTempDirectory "aoc-megaparsec" $ \root -> do
             let path = root </> "sample.txt"

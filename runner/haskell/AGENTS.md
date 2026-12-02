@@ -8,13 +8,20 @@ solutions and historical code unchanged unless the user specifically requests it
 - `src/AOC/Runner/` contains discovery, CLI parsing, scaffolding/downloads, process
   supervision, progress rendering and the embedded guide.
 - `src/AOC/Solution.hs` is the public day/worker interface. The shared `Search`,
-  `Lib`, `Finite` and `Debug` modules are also exported by the Cabal library.
+  `Lib` and `Debug` modules are also exported by the Cabal library. Finite values
+  use `Data.Finite` from `finite-typelits`; enumeration derives through `Data.Finitary`.
 - `app/Main.hs` is the executable entry point. `templates/` contains the empty
   solution and year Makefile embedded by the scaffolder.
 - `test/` contains runner regressions and Make/HLS checks. `examples/2099/`
   contains runnable QuickCheck/HUnit examples with synthetic input/sample files.
 - `README.md` is embedded by `aoc guide`. Rebuild after changing it. Keep examples
   and commands accurate, including the `runner/haskell/` prefix from the root.
+
+`finite-typelits`, `finitary` and `foldl` are direct solution dependencies. Do not
+restore the old runner `Finite.hs` copy: the import fixture checks bounds,
+enumeration, generic Finitary conversion, sized-vector interoperability and folds
+against upstream packages. Historical year-local `Finite.hs` files remain separate
+and must not be deleted or migrated without a request covering those projects.
 
 Discover years dynamically; do not add a year registry. Support
 `<year>/<day>/Solution.hs` and `<year>/<day>/<language>/Solution.hs`, including
