@@ -64,8 +64,22 @@
           scaffold = pkgs.runCommand "aoc-runner-scaffold" {
             nativeBuildInputs = [ runner workerGhc ];
           } ''
+            mkdir -p "$TMPDIR/puzzles/2099/day01"
+            printf 'synthetic-sample\n' > "$TMPDIR/puzzles/2099/day01/test.txt"
             aoc new --year 2099 --day 1 --root "$TMPDIR/puzzles" --no-input
+            test -L "$TMPDIR/puzzles/2099/day01/haskell/input.test.txt"
+            test "$(readlink "$TMPDIR/puzzles/2099/day01/haskell/input.test.txt")" = '../test.txt'
+            grep -Fx synthetic-sample "$TMPDIR/puzzles/2099/day01/haskell/input.test.txt"
             ghc -fno-code -outputdir . "$TMPDIR/puzzles/2099/day01/haskell/Solution.hs"
+            cat > metadata.hs <<'HASKELL'
+            import qualified AOC.Solution as AOC
+            import qualified Solution
+            import System.Environment (withArgs)
+            main :: IO ()
+            main = withArgs ["--describe"] (AOC.workerMain Solution.solution)
+            HASKELL
+            runghc -XGHC2021 -i"$TMPDIR/puzzles/2099/day01/haskell" metadata.hs > metadata.txt
+            grep -Fx '(True,True,True,True)' metadata.txt
             aoc new --year 2099 --day 1 --root "$TMPDIR/puzzles" --no-input
             test ! -e "$TMPDIR/puzzles/2099/input/day01.txt"
             touch "$out"

@@ -1,5 +1,5 @@
 -- | Deterministic discovery and strict input preflight, without executing sources.
-module AOC.Runner.Discovery (discover, loadInput, inputCandidates) where
+module AOC.Runner.Discovery (discover, loadInput, inputCandidates, puzzleDayDirectory) where
 
 import AOC.Runner.Types
 import Control.Exception (IOException, try)
@@ -87,10 +87,14 @@ inputCandidates _root puzzle =
         , takeDirectory dayDirectory </> "input" </> ("day" ++ pad (puzzleDay puzzle) ++ ".txt")
         ]
   where
-    dayDirectory =
-        if dayNumber (takeFileName (puzzleDirectory puzzle)) == Just (puzzleDay puzzle)
-            then puzzleDirectory puzzle
-            else takeDirectory (puzzleDirectory puzzle)
+    dayDirectory = puzzleDayDirectory puzzle
+
+-- | Locate a puzzle's day directory, with or without a language subdirectory.
+puzzleDayDirectory :: Puzzle -> FilePath
+puzzleDayDirectory puzzle =
+    if dayNumber (takeFileName (puzzleDirectory puzzle)) == Just (puzzleDay puzzle)
+        then puzzleDirectory puzzle
+        else takeDirectory (puzzleDirectory puzzle)
 
 {- | Read and force the first existing input before any build/run jobs are started.
 Missing files and read errors are returned as diagnostics, never empty inputs.

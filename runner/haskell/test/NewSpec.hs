@@ -40,6 +40,101 @@ tests =
                 writeFile (root </> "2026/day01/haskell/Solution.hs") "my work"
                 newDayWith released neverFetch options{noInput = True} >>= (@?= True)
                 readFile (root </> "2026/day01/haskell/Solution.hs") >>= (@?= "my work")
+        , testCase "template registers typed parts, sample tests and benchmarks" $
+            sandbox $ \root options -> do
+                newDayWith released neverFetch options{newDayNumber = 2, noInput = True} >>= (@?= True)
+                generated <- readFile' (root </> "2026/day02/haskell/Solution.hs")
+                generated @?= unlines
+                    [ "-- | Advent of Code 2026, day 02."
+                    , "module Solution (solution) where"
+                    , ""
+                    , "import AOC.Solution qualified as AOC"
+                    , ""
+                    , "solution :: AOC.Solution"
+                    , "solution ="
+                    , "  AOC.withBenchmarks benches (AOC.withTestInput \"./input.test.txt\" tests (AOC.solution partA partB))"
+                    , ""
+                    , "partA, partB :: String -> Int"
+                    , "partA = undefined"
+                    , "partB = undefined"
+                    , ""
+                    , "tests :: String -> IO ()"
+                    , "tests = undefined"
+                    , ""
+                    , "benches :: String -> IO ()"
+                    , "benches = undefined"
+                    ]
+        , testCase "existing test inputs are linked from supported same-day locations" $
+            mapM_ (\relative -> sandbox $ \root options -> do
+                let sample = root </> relative
+                    destination = root </> "2026/day01/haskell/input.test.txt"
+                createDirectoryIfMissing True (takeDirectory sample)
+                writeFile sample "synthetic sample"
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                pathIsSymbolicLink destination >>= (@?= True)
+                readFile' destination >>= (@?= "synthetic sample")
+                renameDirectory (root </> "2026") (root </> "moved-year")
+                readFile' (root </> "moved-year/day01/haskell/input.test.txt") >>= (@?= "synthetic sample"))
+                [ "2026/day01/haskell/test.txt"
+                , "2026/day01/input.test.txt"
+                , "2026/day01/test.txt"
+                , "2026/input/day01.test.txt"
+                ]
+        , testCase "source-local test input wins over day-local and year-local samples" $
+            sandbox $ \root options -> do
+                createDirectoryIfMissing True (root </> "2026/day01/haskell")
+                createDirectoryIfMissing True (root </> "2026/input")
+                writeFile (root </> "2026/day01/haskell/test.txt") "local"
+                writeFile (root </> "2026/day01/input.test.txt") "parent canonical"
+                writeFile (root </> "2026/day01/test.txt") "parent legacy"
+                writeFile (root </> "2026/input/day01.test.txt") "year"
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                getSymbolicLinkTarget (root </> "2026/day01/haskell/input.test.txt") >>= (@?= "test.txt")
+        , testCase "rerunning new links a sample added later without copying it" $
+            sandbox $ \root options -> do
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                let sample = root </> "2026/day01/test.txt"
+                    destination = root </> "2026/day01/haskell/input.test.txt"
+                writeFile sample "first"
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                getSymbolicLinkTarget destination >>= (@?= "../test.txt")
+                writeFile sample "updated"
+                readFile' destination >>= (@?= "updated")
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                getSymbolicLinkTarget destination >>= (@?= "../test.txt")
+        , testCase "an existing source-local sample is never replaced" $
+            sandbox $ \root options -> do
+                createDirectoryIfMissing True (root </> "2026/day01/haskell")
+                let destination = root </> "2026/day01/haskell/input.test.txt"
+                writeFile destination "my sample"
+                writeFile (root </> "2026/day01/test.txt") "other sample"
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                pathIsSymbolicLink destination >>= (@?= False)
+                readFile' destination >>= (@?= "my sample")
+        , testCase "an existing dangling sample symlink is preserved" $
+            sandbox $ \root options -> do
+                createDirectoryIfMissing True (root </> "2026/day01/haskell")
+                let destination = root </> "2026/day01/haskell/input.test.txt"
+                createFileLink "missing-custom-sample.txt" destination
+                writeFile (root </> "2026/day01/test.txt") "other sample"
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                getSymbolicLinkTarget destination >>= (@?= "missing-custom-sample.txt")
+        , testCase "missing samples leave no empty file or broken generated link" $
+            sandbox $ \root options -> do
+                createDirectoryIfMissing True (root </> "2026/day02")
+                writeFile (root </> "2026/day02/test.txt") "another day"
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                names <- listDirectory (root </> "2026/day01/haskell")
+                assertBool "no placeholder" ("input.test.txt" `notElem` names)
+        , testCase "numeric day-root solutions get a local relative sample link" $
+            sandbox $ \root options -> do
+                let day = root </> "2026/01"
+                createDirectoryIfMissing True day
+                writeFile (day </> "Solution.hs") "existing solution"
+                writeFile (day </> "test.txt") "numeric day sample"
+                newDayWith released neverFetch options{noInput = True} >>= (@?= True)
+                getSymbolicLinkTarget (day </> "input.test.txt") >>= (@?= "test.txt")
+                readFile' (day </> "input.test.txt") >>= (@?= "numeric day sample")
         , testCase "an existing day-root solution is reused without a second Haskell entry" $
             sandbox $ \root options -> do
                 let original = root </> "2026/day01/Solution.hs"

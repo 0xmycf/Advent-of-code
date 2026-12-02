@@ -80,12 +80,36 @@ nix run path:./runner/haskell -- new --year 2026 --day 1
 This creates `2026/day01/haskell/Solution.hs` and, when the input is released and
 you have supplied a session token, saves `2026/input/day01.txt`. The scaffold is
 embedded in the binary, so it also works outside the runner checkout using
-`--root DIR`. It starts with both parts and tests unregistered (`Nothing`), so
-there are no placeholder answers or pretend passing tests. Edit the file to
-register the functions you implement; the framework examples below show how.
+`--root DIR`. It registers `partA`, `partB`, `tests` and `benches` immediately,
+with typed `undefined` bodies for you to implement. `tests` receives the contents
+of `./input.test.txt`; an existing sample is linked beside the solution as described
+below. The scaffold does not create an empty sample file. Until the functions
+are implemented, executing them fails; these placeholders do not report success.
+Benchmarks remain opt-in through `make bench`.
 
-For example, once `solveA :: String -> Integer` and `puzzleTests :: IO ()` exist,
-register part A while leaving B unavailable:
+When a same-day test input already exists, `new` creates a relative symlink named
+`input.test.txt` beside the selected `Solution.hs`. It checks these locations in order:
+
+1. `test.txt` beside the solution.
+2. `input.test.txt` in the day directory.
+3. `test.txt` in the day directory.
+4. `<year>/input/dayNN.test.txt` for the selected day.
+
+For example, `2026/day02/test.txt` becomes
+`2026/day02/haskell/input.test.txt -> ../test.txt`. A language subdirectory is
+optional; numeric day directories work too. Existing `input.test.txt` files,
+directories and symlinks are preserved, including dangling links. No sample means
+no generated sample file/link, and real `input.txt` files are never used as samples.
+Sample contents are not read or copied. Relative links remain valid when moving
+the checkout or year directory with its samples.
+
+The linking step also runs with `--no-input` and when reusing an existing solution.
+If you add a sample later, rerun `make new YEAR=2026 DAY=2 NO_INPUT=1` (or omit
+`YEAR` inside that year directory); your solution is preserved and the link is added.
+
+If you prefer to register only implemented parts, you can still construct the
+record explicitly. For example, once `solveA :: String -> Integer` and
+`puzzleTests :: IO ()` exist, register part A while leaving B unavailable:
 
 ```haskell
 solution :: AOC.Solution
@@ -374,7 +398,8 @@ The QuickCheck example reads a **source-local** sample from
 **day-local** sample from `runner/haskell/examples/2099/day02/test.txt`. Both are synthetic
 example fixtures. The 2024 day 7 Tasty adapter reads its existing day-local
 `test.txt` as well. `aoc new` does not download puzzle examples or create empty
-sample files: write the sample files needed by your tests and register them.
+sample files. It links an available same-day sample to the template's
+`input.test.txt`; otherwise create the sample files needed by your tests.
 
 ## Packages available to day solutions
 

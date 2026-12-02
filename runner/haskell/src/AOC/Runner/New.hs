@@ -10,25 +10,25 @@ module AOC.Runner.New (
     curlFetcherWith,
 ) where
 
-import AOC.Runner.Discovery (discover, inputCandidates)
+import AOC.Runner.Discovery (discover, inputCandidates, puzzleDayDirectory)
 import AOC.Runner.Types
 import Control.Exception (IOException, catch, displayException)
-import Control.Monad (filterM, when)
+import Control.Monad (filterM, unless, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BSC
 import Data.Char (isHexDigit, isSpace, toLower)
 import Data.FileEmbed (embedStringFile, makeRelativeToProject)
-import Data.List (isInfixOf, isPrefixOf, stripPrefix)
+import Data.List (isInfixOf, isPrefixOf, nub, stripPrefix)
 import Data.Text qualified as T
 import Data.Text.IO qualified as T
 import Data.Time (UTCTime (..), fromGregorian, getCurrentTime, secondsToDiffTime)
 import System.Directory (createDirectoryIfMissing, doesFileExist, makeAbsolute)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory, (</>))
+import System.FilePath (normalise, takeDirectory, (</>))
 import System.IO (hClose, hPutStr, hPutStrLn, stderr)
-import System.IO.Error (isAlreadyExistsError)
+import System.IO.Error (isAlreadyExistsError, isDoesNotExistError)
 import System.IO.Temp (withTempFile)
-import System.Posix.Files (createLink)
+import System.Posix.Files (createLink, createSymbolicLink, getSymbolicLinkStatus)
 import System.Process (proc, readCreateProcessWithExitCode)
 import Text.Printf (printf)
 
@@ -85,6 +85,7 @@ newDayWith now fetch options = action `catch` reportIO
                             created <- createScaffold destination (renderTemplate (newYear options) (newDayNumber options))
                             putStrLn ((if created then "Created solution: " else "Keeping existing solution: ") ++ destination)
                             pure (Puzzle (newYear options) (newDayNumber options) (takeDirectory destination) (Standard destination) [destination])
+                    linkTestInput puzzle
                     if noInput options
                         then putStrLn "Input download disabled (--no-input)." >> pure True
                         else prepareInput now fetch root options puzzle
@@ -115,6 +116,42 @@ createYearMakefile root year = do
     when shared $ do
         _ <- createScaffold (root </> show year </> "Makefile") yearMakefileTemplate
         pure ()
+
+{- | Link an existing same-day sample to source-local input.test.txt, using a relative target.
+Prefer source-local test.txt, then day-local input.test.txt/test.txt, then
+year/input/dayNN.test.txt. Existing entries, including dangling links, are preserved.
+Missing samples create no placeholder; sample contents and real inputs are never read.
+-}
+linkTestInput :: Puzzle -> IO ()
+linkTestInput puzzle = do
+    let source = puzzleDirectory puzzle
+        destination = source </> "input.test.txt"
+        parent = if source == puzzleDayDirectory puzzle then "." else ".."
+        candidates = nub $ filter ((/= "input.test.txt") . normalise)
+            [ "test.txt"
+            , parent </> "input.test.txt"
+            , parent </> "test.txt"
+            , parent </> ".." </> "input" </> printf "day%02d.test.txt" (puzzleDay puzzle)
+            ]
+    occupied <- (True <$ getSymbolicLinkStatus destination) `catch` missingEntry
+    unless occupied $ do
+        found <- filterM (doesFileExist . (source </>)) candidates
+        case found of
+            [] -> pure ()
+            relative : _ ->
+                (createSymbolicLink relative destination >> putStrLn ("Linked test input: " ++ destination ++ " -> " ++ relative))
+                    `catch` preserveConcurrentEntry
+  where
+    -- Distinguish an absent entry from inaccessible paths without following symlinks.
+    missingEntry :: IOException -> IO Bool
+    missingEntry problem
+        | isDoesNotExistError problem = pure False
+        | otherwise = ioError problem
+    -- Symlink creation is atomic: a concurrently created file/link wins unchanged.
+    preserveConcurrentEntry :: IOException -> IO ()
+    preserveConcurrentEntry problem
+        | isAlreadyExistsError problem = pure ()
+        | otherwise = ioError problem
 
 -- | Reuse any supported cached input; check release time before reading credentials.
 prepareInput :: UTCTime -> InputFetcher -> FilePath -> NewOptions -> Puzzle -> IO Bool
