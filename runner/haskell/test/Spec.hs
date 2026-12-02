@@ -9,10 +9,13 @@ import AOC.Runner.Guide (guideText)
 import AOC.Runner.Process
 import AOC.Runner.Types
 import AOC.Solution qualified as AOC
+import BenchmarkSpec qualified
 import Control.Concurrent.Async (concurrently)
 import Data.List (isInfixOf, nub)
+import DependencySpec qualified
 import Lib qualified
 import NewSpec qualified
+import ParserSpec qualified
 import Options.Applicative (ParserResult (..), defaultPrefs, execParserPure, info)
 import Search qualified
 import System.Directory (createDirectoryIfMissing, doesFileExist)
@@ -30,6 +33,9 @@ main =
         testGroup
             "runner"
             [ TestInputSpec.tests
+            , DependencySpec.tests
+            , BenchmarkSpec.tests
+            , ParserSpec.tests
             , NewSpec.tests
             , testCase "solution tests accept an arbitrary IO action" $ do
                 let puzzle = AOC.withTests (pure ()) (AOC.solution length length)

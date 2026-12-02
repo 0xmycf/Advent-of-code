@@ -25,7 +25,7 @@ RUN_FLAGS = --root $(call quote,$(PUZZLE_ROOT)) \
 	$(if $(strip $(PART)),--part $(call quote,$(PART))) \
 	$(if $(strip $(TIMEOUT)),--timeout $(call quote,$(TIMEOUT)))
 
-.PHONY: help new run example guide build test check-editor
+.PHONY: help new run bench example guide build test check-editor
 
 help:
 	@printf '%s\n' \
@@ -34,6 +34,7 @@ help:
 	  'make new YEAR=2026 DAY=1 COOKIE_FILE=/path/token Use another token file' \
 	  'make run YEAR=2024 DAY=11 PART=b   Run a selection, including its tests' \
 	  'Inside a year: make run DAY=1     Infer YEAR from that directory' \
+	  'make bench DAY=1                 Parts/tests first, then quiet serial benchmarks' \
 	  'Inside a year: make new DAY=2     Create a Haskell day in that year' \
 	  'make run YEAR=2024                Run both parts of every Haskell day' \
 	  'make run TIMEOUT=180              Override the 60-second deadline' \
@@ -58,6 +59,10 @@ new:
 # Day tests always run alongside selected puzzle parts; ARGS is a shell flag list.
 run:
 	cd $(call quote,$(AOC_ROOT)) && $(AOC) $(RUN_FLAGS) $(ARGS)
+
+# Benchmarks are opt-in and run only after successful parts/tests.
+bench:
+	cd $(call quote,$(AOC_ROOT)) && $(AOC) bench $(RUN_FLAGS) $(ARGS)
 
 example:
 	+$(MAKE) --no-print-directory -C $(call quote,$(AOC_ROOT)) run PUZZLE_ROOT=runner/haskell/examples YEAR=2099

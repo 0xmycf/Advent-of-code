@@ -175,6 +175,7 @@ make run YEAR=2024 DAY=11 PART=b
 make run YEAR=2024                 # Every Haskell day, both parts
 make run YEAR=2024 DAY=9 TIMEOUT=180
 make run YEAR=2026 TIMEOUT=none    # No runtime deadline
+make bench YEAR=2026 DAY=1        # Parts/tests first, then serial benchmarks
 make run PUZZLE_ROOT=runner/haskell/examples ARGS=--plain
 make example                     # Self-contained example, including its tests
 make guide
@@ -191,6 +192,7 @@ cd 2026
 make new DAY=1 NO_INPUT=1
 make run DAY=1
 make run DAY=1 PART=b
+make bench DAY=1                 # Optional registered benchmarks, after parts/tests
 make run                         # Every Haskell day in 2026
 make run YEAR=2024 DAY=7          # Explicit YEAR overrides the directory
 make test
@@ -374,6 +376,139 @@ example fixtures. The 2024 day 7 Tasty adapter reads its existing day-local
 `test.txt` as well. `aoc new` does not download puzzle examples or create empty
 sample files: write the sample files needed by your tests and register them.
 
+## Packages available to day solutions
+
+Days can directly import the packages declared under the library's `build-depends`
+in `aoc-runner.cabal`, both in the runner and in HLS. For example:
+
+```haskell
+import Linear.V2 (V2(..))
+import qualified Optics
+```
+
+The supported set starts from the active library, executable, test and benchmark
+packages in the historical projects, with the owner's explicit replacements:
+Megaparsec replaces the direct Parsec dependency, and Optics replaces direct Lens
+usage. The additional solution packages below are available too. Historical
+projects retain their own manifests and implementations.
+
+- [2019](../../2019/aoc19hs/aoc19hs.cabal), also described in its `package.yaml`.
+- [2022](../../2022/aoc22/aoc22.cabal), also described in its `package.yaml`.
+- [2023](../../2023/haskell/aoc23/aoc23.cabal), also described in its `package.yaml`.
+
+| Purpose | Packages available directly |
+| --- | --- |
+| Grids, vectors and matrices | `linear`, `vector`, `vector-algorithms`, `vector-sized`, `bitvec`, `matrix` |
+| Optics | `optics`, `generic-lens` |
+| Collections, queues and ranges | `containers`, `unordered-containers`, `nonempty-containers`, `hashable`, `psqueues`, `range`, `data-interval`, `extended-reals` |
+| Parsing and serialization | `megaparsec`, `aeson`, `yaml`, `neat-interpolation` |
+| Text and files | `text`, `bytestring`, `split`, `directory`, `filepath` |
+| Effects and execution | `mtl`, `transformers`, `effectful`, `errors`, `async`, `stm`, `parallel`, `deepseq`, `say`, `data-default` |
+| Streaming | `pipes`, `conduit` |
+| Functional abstractions | `comonad`, `data-category`, `free`, `free-algebras`, `monad-loops`, `monoid-extras`, `monoidal-containers`, `profunctors`, `witherable`, `safe` |
+| Tests and benchmarks | `QuickCheck`, `hspec`, `criterion`, `HUnit`, `tasty`, `tasty-hunit` |
+
+`base` and the runner's additional implementation packages remain available too.
+`pipes` is the package name for Pipes; `vector` is included once. The selected
+package names are `monoid-extras` and the maintained `nonempty-containers`, rather
+than `monoid-extra` or the older `non-empty-containers` package.
+
+Lens and Parsec are no longer direct dependencies. Other packages can still bring
+them in transitively; this does not change the default APIs used by new solutions.
+The existing `generic-lens` package is retained from the historical inventory.
+`test/DependencyFixture.hs` imports the supported solution packages and calculates
+with Linear, Optics and Matrix; real workers and the editor check use this fixture.
+
+Add future packages to the same library dependency list, then rebuild and refresh
+the Nix/editor environment. Merely having a package installed globally is not the
+contract; day code must see it through the runner's declared environment. Installing
+or downloading missing dependencies still needs explicit approval.
+
+## Default language extensions
+
+`aoc-runner.cabal` is the single source of the language profile. Its common stanza
+uses GHC2021 plus these 45 explicitly requested extensions:
+
+```text
+AllowAmbiguousTypes
+ApplicativeDo
+BangPatterns
+BlockArguments
+DataKinds
+DeriveAnyClass
+DeriveFoldable
+DeriveFunctor
+DeriveGeneric
+DeriveTraversable
+DerivingStrategies
+DerivingVia
+EmptyCase
+FlexibleContexts
+FlexibleInstances
+FunctionalDependencies
+GADTs
+GeneralizedNewtypeDeriving
+ImplicitParams
+KindSignatures
+LambdaCase
+MonadComprehensions
+MultiParamTypeClasses
+MultiWayIf
+NoStarIsType
+NumDecimals
+NumericUnderscores
+OverloadedLabels
+OverloadedStrings
+ParallelListComp
+PartialTypeSignatures
+PatternGuards
+PatternSynonyms
+PolyKinds
+RankNTypes
+RecordWildCards
+ScopedTypeVariables
+StandaloneDeriving
+TemplateHaskell
+TupleSections
+TypeApplications
+TypeFamilies
+TypeOperators
+UndecidableInstances
+ViewPatterns
+```
+
+The runtime worker compiler embeds that profile when the runner is built, so an
+installed binary applies the same flags without a checkout. The editor bridge
+reads the same manifest using Cabal's parser. Cabal builds, freshly created days,
+real workers and HLS therefore use the same profile. A day can still override an
+individual extension with a local `LANGUAGE` pragma. `NoStarIsType` disables
+`StarIsType`; the import fixture checks that explicitly with Template Haskell,
+along with all the requested positive extensions.
+
+## Megaparsec helpers
+
+The shared `Lib` now uses Megaparsec. `Parser'` is a `String` parser with `Void`
+as its custom-error type. `Parser errorComponent result` and
+`IdentityParser stream errorComponent result` accept a Megaparsec custom-error
+component; that parameter no longer represents Parsec's old user state. Use a
+state transformer explicitly if a parser needs additional mutable parser state.
+
+```haskell
+import Lib (Parser', int, parse)
+import Text.Megaparsec (eof, sepBy)
+import Text.Megaparsec.Char (char)
+
+-- | Parse every comma-separated integer, requiring the complete input.
+numbersParser :: Parser' [Int]
+numbersParser = (int `sepBy` char ',') <* eof
+```
+
+`Lib.parse` accepts Megaparsec parsers on `String` or `Text` streams and returns
+`Either (ParseErrorBundle stream Void) result`. It retains the old prefix-parsing
+behavior; add `eof` when the entire input must match. `Lib.int` retains its optional
+minus sign and `commaListParser` still reads a named file and returns parsed values
+or parse errors. Historical year-local `Lib` copies are unchanged.
+
 ## Using different test frameworks
 
 The runner interface imports no testing framework. Its own regression suite still
@@ -495,6 +630,81 @@ or be explicitly approved before obtaining them. Worker compilation inherits the
 Cabal package environment through `cabal exec`, including the in-place shared
 library. The checked-in runner is intended to run from its Cabal checkout.
 
+## User benchmarks
+
+Register an optional framework-independent `String -> IO ()` action using
+`AOC.withBenchmarks`. It receives the complete real input, fully read before the
+action starts. Existing three-field `AOC.Solution` constructors keep working.
+You can combine `withBenchmarks`, `withTests` and `withTestInput` in either order.
+
+This complete synthetic example uses Criterion directly:
+
+```haskell
+module Solution (solution) where
+
+import qualified AOC.Solution as AOC
+import Control.Monad (unless)
+import Criterion.Main (bench, defaultMain, nf)
+
+-- | Count lines in the complete input.
+solveA :: String -> Int
+solveA = length . lines
+
+-- | Count characters in the complete input.
+solveB :: String -> Int
+solveB = length
+
+-- | Check fixed synthetic examples before benchmarking.
+puzzleTests :: IO ()
+puzzleTests = unless (solveA "a\nbb\n" == 2 && solveB "a\nbb\n" == 5)
+  (fail "Sample answers differ")
+
+-- | Measure fully evaluated answers, including each solver's parsing work.
+puzzleBenchmarks :: String -> IO ()
+puzzleBenchmarks input = defaultMain
+  [ bench "part A" (nf solveA input)
+  , bench "part B" (nf solveB input)
+  ]
+
+-- | Attach independent tests and opt-in benchmarks to both parts.
+solution :: AOC.Solution
+solution = AOC.withBenchmarks puzzleBenchmarks
+  (AOC.withTests puzzleTests (AOC.solution solveA solveB))
+```
+
+From a year directory, run `make bench DAY=1`; from the repository root, specify
+the year as well:
+
+```sh
+make bench YEAR=2026 DAY=1
+make bench YEAR=2026 DAY=1 PART=a TIMEOUT=180
+# Binary equivalent:
+aoc bench --year 2026 --day 1 --timeout 180
+```
+
+`make run` does not invoke benchmarks. The explicit `bench` command first compiles
+all selected workers, runs their selected parts and registered tests in parallel,
+and waits for that entire phase to finish successfully. It then stops the progress
+thread and runs one day's benchmark action at a time in year/day order. Results
+and static announcements are printed between benchmark workers, never by a redraw
+thread during measurement. Other parts, tests, builds and benchmark actions from
+this runner are not competing with the measured action.
+
+Failed compilation, parts or tests skip the benchmark phase and return nonzero.
+A failing or timed-out benchmark returns nonzero after later registered benchmarks
+finish. The normal per-worker timeout applies to the complete day's benchmark
+action too: 60 seconds by default, configurable with `TIMEOUT`/`--timeout`, including
+`none`. The part filter selects the solution runs; the registered benchmark action
+still controls its own benchmark cases. If no selected day registers benchmarks,
+the command reports that after the normal phase.
+
+Callbacks receive no internal worker arguments, so Criterion's `defaultMain` does
+not consume runner flags. Configure Criterion inside the callback, for example
+with `defaultMainWith`, and use `nf` for pure results or `nfIO` for IO computations
+that must be fully evaluated. Another framework can provide the same IO callback;
+check returned results explicitly if it does not signal failure itself. You can
+also load named samples with `AOC.readTestInput` in the callback when needed.
+
 ## Editor and language-server support
 
 The root `hie.yaml` uses a [hie-bios custom cradle](https://github.com/haskell/hie-bios#bios).
@@ -600,7 +810,7 @@ can import them directly:
 | Module | Contents and compatibility |
 | --- | --- |
 | `Search` | `bfs`, `bfsParents`, `bfsWithCount`; paths remain **goal to start**, as in 2022/2023. Duplicate neighbours are enqueued only once. The count excludes the start and discovered goal nodes. |
-| `Lib` | Parsec helpers, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, chunking, tuples, ranges and set operations. `groupNs n []` correctly returns `Just []` for positive `n`. |
+| `Lib` | Megaparsec helpers, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, chunking, tuples, ranges and set operations. `groupNs n []` correctly returns `Just []` for positive `n`. |
 | `Finite` | Earlier bounded natural/day-index helpers, retaining the original attribution and partial out-of-range behavior. |
 | `Debug` | `js` and `ghciSol` for interactive debugging. |
 | `AOC.Solution` | The year-independent part and test registration contract. |
@@ -640,4 +850,8 @@ does not suppress the selected part, verify that part B is not invoked under an
 A filter, and use a three-way barrier to prove both parts and tests overlap. Direct
 QuickCheck failures, HUnit failures/errors and explicit nonzero test exits are
 also checked without cancelling either puzzle part.
+The dependency fixture imports the supported solution package set and checks all language defaults and executes
+real Criterion measurements. Benchmark regressions verify the phase barrier,
+sequential execution, opt-in behavior, clean worker arguments, input delivery,
+failure propagation and the configured deadline. HLS checks the same import fixture.
 The 2024 adapters also run their own sample assertions through the runner.

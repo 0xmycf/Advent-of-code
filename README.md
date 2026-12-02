@@ -11,7 +11,7 @@ parallel tests, timeouts, and the shared library for future years.
 cabal --config-file=runner/haskell/cabal.config run aoc --offline -- --year 2024
 ```
 
-# 2025
+# 2026
 
 | Day | Language  | Solution | Reflection |
 |-----|-----------|----------|------------|

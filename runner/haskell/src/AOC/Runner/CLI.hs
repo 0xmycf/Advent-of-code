@@ -6,15 +6,16 @@ import AOC.Runner.Types
 import Options.Applicative
 import Text.Read (readMaybe)
 
--- | Print the guide, scaffold a day or run selected puzzles.
-data Command = Guide | New NewOptions | Run Options deriving (Eq, Show)
+-- | Print the guide, scaffold a day, run puzzles or request the benchmark phase.
+data Command = Guide | New NewOptions | Run Options | Bench Options deriving (Eq, Show)
 
--- | Parse guide/new commands or the existing flag-only puzzle invocation.
+-- | Parse guide/new/bench commands or the existing flag-only puzzle invocation.
 commandParser :: Parser Command
 commandParser =
     hsubparser
         ( command "guide" (info (pure Guide <**> helper) (progDesc "Print the complete runner guide"))
             <> command "new" (info ((New <$> newOptionsParser) <**> helper) (progDesc "Create a Haskell day and download its available input"))
+            <> command "bench" (info ((Bench <$> optionsParser) <**> helper) (progDesc "Run parts/tests, then registered benchmarks sequentially"))
         )
         <|> (Run <$> optionsParser)
 

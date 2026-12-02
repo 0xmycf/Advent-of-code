@@ -8,12 +8,59 @@ extra-source-files: README.md, hie-bios, tools/EditorCradle.hs, test/check-edito
 
 common defaults
   default-language: GHC2021
+  default-extensions:
+    AllowAmbiguousTypes,
+    ApplicativeDo,
+    BangPatterns,
+    BlockArguments,
+    DataKinds,
+    DeriveAnyClass,
+    DeriveFoldable,
+    DeriveFunctor,
+    DeriveGeneric,
+    DeriveTraversable,
+    DerivingStrategies,
+    DerivingVia,
+    EmptyCase,
+    FlexibleContexts,
+    FlexibleInstances,
+    FunctionalDependencies,
+    GADTs,
+    GeneralizedNewtypeDeriving,
+    ImplicitParams,
+    KindSignatures,
+    LambdaCase,
+    MonadComprehensions,
+    MultiParamTypeClasses,
+    MultiWayIf,
+    NoStarIsType,
+    NumDecimals,
+    NumericUnderscores,
+    OverloadedLabels,
+    OverloadedStrings,
+    ParallelListComp,
+    PartialTypeSignatures,
+    PatternGuards,
+    PatternSynonyms,
+    PolyKinds,
+    RankNTypes,
+    RecordWildCards,
+    ScopedTypeVariables,
+    StandaloneDeriving,
+    TemplateHaskell,
+    TupleSections,
+    TypeApplications,
+    TypeFamilies,
+    TypeOperators,
+    UndecidableInstances,
+    ViewPatterns
   ghc-options: -Wall -Wcompat -Wmissing-export-lists -Wmissing-signatures
   build-depends: base >=4.17 && <5
 
 library
   import: defaults
-  hs-source-dirs: src
+  hs-source-dirs: src, tools
+  other-modules: LanguageOptions
   exposed-modules:
     AOC.Solution
     Search
@@ -25,13 +72,75 @@ library
     AOC.Runner.Display
     AOC.Runner.Process
     AOC.Runner.Engine
+    AOC.Runner.Language
     AOC.Runner.CLI
     AOC.Runner.Guide
     AOC.Runner.New
+  -- Direct dependencies are available to day workers and the HLS cradle.
   build-depends:
-    async, bytestring, containers, deepseq, directory, filepath, linear,
-    mtl, optparse-applicative, parsec, process, stm, tasty, temporary,
-    text, unix, ansi-terminal, split, vector, tasty-hunit, file-embed, QuickCheck, HUnit, time
+    aeson,
+    ansi-terminal,
+    async,
+    bitvec,
+    bytestring,
+    Cabal-syntax,
+    comonad,
+    conduit,
+    containers,
+    criterion,
+    data-category,
+    data-default,
+    data-interval,
+    deepseq,
+    directory,
+    effectful,
+    errors,
+    extended-reals,
+    fgl,
+    file-embed,
+    filepath,
+    free,
+    free-algebras,
+    generic-lens,
+    hashable,
+    hspec,
+    HUnit,
+    linear,
+    matrix,
+    megaparsec,
+    monad-loops,
+    monoid-extras,
+    monoidal-containers,
+    mtl,
+    neat-interpolation,
+    nonempty-containers,
+    optics,
+    optparse-applicative,
+    parallel,
+    pipes,
+    process,
+    profunctors,
+    psqueues,
+    QuickCheck,
+    range,
+    safe,
+    say,
+    split,
+    stm,
+    tasty,
+    tasty-hunit,
+    template-haskell,
+    temporary,
+    text,
+    time,
+    transformers,
+    unix,
+    unordered-containers,
+    vector,
+    vector-algorithms,
+    vector-sized,
+    witherable,
+    yaml
 
 executable aoc
   import: defaults
@@ -45,8 +154,8 @@ test-suite runner-tests
   type: exitcode-stdio-1.0
   hs-source-dirs: test
   main-is: Spec.hs
-  other-modules: NewSpec, TestInputSpec
+  other-modules: NewSpec, TestInputSpec, DependencySpec, DependencyFixture, BenchmarkSpec, ParserSpec
   ghc-options: -threaded
   build-depends:
     aoc-runner, tasty, tasty-hunit, temporary, directory, filepath,
-    async, optparse-applicative, time
+    async, optparse-applicative, time, megaparsec, text

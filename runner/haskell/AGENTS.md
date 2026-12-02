@@ -31,6 +31,23 @@ files. Prefer source-local samples, then day-local samples, without substituting
 the real input. Keep the default 60-second task deadline and red timings over
 15 seconds, with the existing CLI overrides.
 
+Optional `String -> IO ()` benchmarks are registered with `withBenchmarks` and
+run only through `aoc bench` / `make bench`. Complete all parts/tests successfully
+before starting the serial benchmark phase; stop the progress thread first.
+Keep the original three-field `Solution` constructor compatible with existing days.
+Dependencies retain the useful 2019/2022/2023 packages and the owner's selected
+additions, including Hspec and Criterion. Use Megaparsec and Optics; `parsec` and
+`lens` are not direct dependencies. Keep `pipes`, `conduit`, `monoid-extras` and
+the maintained `nonempty-containers` package names. The shared import fixture
+checks direct availability in workers and HLS; extend it when changing the set.
+
+The common stanza in `aoc-runner.cabal` is the single source of language defaults.
+`tools/LanguageOptions.hs` reads it through Cabal's parser. The worker embeds these
+flags through `AOC.Runner.Language`, and the editor cradle reads the same profile.
+Do not maintain separate extension lists for runtime compilation or HLS. The
+fixture's Template Haskell assertion checks the requested baseline, including
+disabled `StarIsType`.
+
 The new-day command must preserve existing work. Never read credentials or make
 requests during verification: use `--no-input`, fake transports and synthetic
 tokens. Keep session tokens out of logs and process arguments. Preserve the
@@ -49,6 +66,7 @@ Run from the repository root:
 make build
 make test          # Make checks plus the Cabal regression suite
 make example       # Real CLI, synthetic QuickCheck/HUnit fixtures
+make bench YEAR=... DAY=... # Explicit user benchmarks after successful parts/tests
 make check-editor  # Real HLS checks from root and a year directory
 cabal --config-file=runner/haskell/cabal.config build all --offline --ghc-options=-Werror
 ```

@@ -56,8 +56,8 @@ data Options = Options
     }
     deriving (Eq, Show)
 
--- | Independently scheduled work; tests are never removed by a part filter.
-data Task = PartTask Part | TestsTask | LegacyTask | SetupTask deriving (Eq, Ord, Show)
+-- | Parts/tests run concurrently; optional benchmarks form a separate serial phase.
+data Task = PartTask Part | TestsTask | BenchmarksTask | LegacyTask | SetupTask deriving (Eq, Ord, Show)
 
 {- | Job state with monotonic seconds. Finished stores start, elapsed, success and
 output; Rejected stores a pre-execution failure without claiming a runtime.

@@ -1,5 +1,5 @@
 -- | The contract implemented by each year's day-local @Solution.hs@.
-module AOC.Solution (Solution (..), solution, withTests, withTestInput, readTestInput, workerMain) where
+module AOC.Solution (Solution (Solution, partA, partB, tests), solution, withTests, withTestInput, readTestInput, withBenchmarks, benchmarks, workerMain) where
 
 import Control.DeepSeq (force)
 import Control.Exception (evaluate)
@@ -15,15 +15,24 @@ import System.Exit (die)
 import System.FilePath (isAbsolute, splitDirectories, takeDirectory, takeFileName, (</>))
 import Text.Read (readMaybe)
 
-{- | Input-to-answer actions for available parts, plus an optional framework-independent test action.
-Actions receive the complete input and return display text, without printing.
-Missing parts are reported as unavailable; tests run in a separate process.
+{- | Input-to-answer actions, optional IO tests and optional input-to-benchmark actions.
+Part actions receive complete input and return display text without printing.
+Tests and benchmarks may print framework results and run in separate processes.
+Missing parts are reported as unavailable.
 -}
-data Solution = Solution
-    { partA :: Maybe (String -> IO String)
-    , partB :: Maybe (String -> IO String)
-    , tests :: Maybe (IO ())
-    }
+data Solution
+    = Solution
+        { partA :: Maybe (String -> IO String)
+        , partB :: Maybe (String -> IO String)
+        , tests :: Maybe (IO ())
+        }
+    -- Preserve the original three-field constructor for existing day modules.
+    | BenchmarkedSolution
+        { partA :: Maybe (String -> IO String)
+        , partB :: Maybe (String -> IO String)
+        , tests :: Maybe (IO ())
+        , benchmarkAction :: String -> IO ()
+        }
 
 {- | Build a two-part solution from pure functions; Show formats each answer.
 Parsing can be included in each function and is part of its measured runtime.
@@ -37,6 +46,18 @@ Frameworks returning results/counts must check them explicitly in this action.
 -}
 withTests :: IO () -> Solution -> Solution
 withTests action puzzle = puzzle{tests = Just action}
+
+{- | Register a framework-independent benchmark action receiving the complete real input.
+Only the bench command runs it, after successful parts/tests and without other runner jobs.
+Normal return means success; exceptions and nonzero exits fail the command.
+-}
+withBenchmarks :: (String -> IO ()) -> Solution -> Solution
+withBenchmarks action puzzle = BenchmarkedSolution (partA puzzle) (partB puzzle) (tests puzzle) action
+
+-- | Return the registered benchmark callback, or Nothing for an ordinary solution.
+benchmarks :: Solution -> Maybe (String -> IO ())
+benchmarks Solution{} = Nothing
+benchmarks puzzle@BenchmarkedSolution{} = Just (benchmarkAction puzzle)
 
 {- | Read a named test file and pass its complete contents to a test action.
 The action may use any framework. A missing/unreadable file fails the test job.
@@ -79,20 +100,23 @@ isDayDirectory name =
             Just day -> day >= 1 && day <= 25
             Nothing -> False
 
-{- | Internal executable entry: describe capabilities, run tests, or evaluate a part.
+{- | Internal entry: describe capabilities, run tests/benchmarks, or evaluate a part.
 Answers are fully forced before writing; failures use the process exit status.
 -}
 workerMain :: Solution -> IO ()
 workerMain puzzle = do
     args <- getArgs
     case args of
-        ["--describe"] -> print (present (partA puzzle), present (partB puzzle), present (tests puzzle))
+        ["--describe"] -> print (present (partA puzzle), present (partB puzzle), present (tests puzzle), present (benchmarks puzzle))
         ["--tests"] -> withArgs [] $ case tests puzzle of
             Nothing -> pure ()
             Just action -> action >> putStrLn "Passed"
+        ["--benchmarks"] -> withArgs [] $ case benchmarks puzzle of
+            Nothing -> pure ()
+            Just action -> getContents >>= evaluate . force >>= action
         ["a", timingPath] -> run timingPath (partA puzzle)
         ["b", timingPath] -> run timingPath (partB puzzle)
-        _ -> die "Internal worker: expected a, b, --describe or --tests"
+        _ -> die "Internal worker: expected a, b, --describe, --tests or --benchmarks"
   where
     present :: Maybe a -> Bool
     present = maybe False (const True)

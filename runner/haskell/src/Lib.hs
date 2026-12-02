@@ -50,10 +50,12 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Void (Void)
 import Linear (V2 (V2))
 import Linear.V3 (V3 (..))
 import Test.QuickCheck (Function)
-import Text.Parsec qualified as Parsec
+import Text.Megaparsec qualified as MP
+import Text.Megaparsec.Char qualified as MC
 
 -- | A two-dimensional integer grid coordinate.
 type Point = V2 Int
@@ -61,30 +63,30 @@ type Point = V2 Int
 -- | A three-dimensional integer grid coordinate.
 type Point3 = V3 Int
 
--- | IP stream userstate returntype
-type IdentityParser stream userstate returntype = Parsec.ParsecT stream userstate Identity returntype
+-- | Parser stream error-component result, using Identity as the base monad.
+type IdentityParser stream errorComponent result = MP.ParsecT errorComponent stream Identity result
 
--- | Parser state returntype
-type Parser state returntype = Parsec.ParsecT String state Identity returntype
+-- | String parser with a custom error-component type and result type.
+type Parser errorComponent result = MP.Parsec errorComponent String result
 
--- | Parser' returntype
-type Parser' = Parsec.ParsecT String () Identity
+-- | String parser without custom errors.
+type Parser' = MP.Parsec Void String
 
 -- | Read the lines of a file.
 getLines :: FilePath -> IO [String]
 getLines = fmap lines . readFile
 
--- | Shortcut for parsing a string with Parsec
-parse :: (Parsec.Stream s Identity t) => Parsec.Parsec s () a -> s -> Either Parsec.ParseError a
-parse rule = Parsec.parse rule "(source)"
+-- | Run a Megaparsec parser on its stream, returning a result or located errors.
+parse :: (MP.Stream s) => MP.Parsec Void s a -> s -> Either (MP.ParseErrorBundle s Void) a
+parse rule = MP.parse rule "(source)"
 
 -- | maps indexed
 mapIdx :: (a -> Int -> b) -> [a] -> [b]
 mapIdx f l = zipWith f l [0 ..]
 
 -- | parses a list like 1,2,3,4,5 to [1,2,3,4,5]
-commaListParser :: String -> IO (Either Parsec.ParseError [Int])
-commaListParser s = fmap (fmap read) . parse (Parsec.sepBy (Parsec.many1 Parsec.digit) (Parsec.char ',')) <$> readFile s
+commaListParser :: String -> IO (Either (MP.ParseErrorBundle String Void) [Int])
+commaListParser s = fmap (fmap read) . parse (MP.sepBy (MP.some MC.digitChar) (MC.char ',')) <$> readFile s
 
 -- | Parses a grid
 --  Grid is indexed like a matrix
@@ -96,10 +98,10 @@ gridParser :: (Char -> a) -> [String] -> Map Point a
 gridParser f = Map.fromList . concat . mapIdx (\a idx1 -> mapIdx (\b idx2 -> (V2 idx1 idx2, f b)) a)
 
 -- | parses an integer
-int :: (Num i, Read i) => Parser s i
+int :: (Num i, Read i, Ord e) => Parser e i
 int = do
-  sign <- Parsec.option "" (Parsec.string "-")
-  digits <- Parsec.many1 Parsec.digit
+  sign <- MP.option "" (MC.string "-")
+  digits <- MP.some MC.digitChar
   pure (read (sign ++ digits))
 
 -- | Creates a bitmask out of the char using the ord function.

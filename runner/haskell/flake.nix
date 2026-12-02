@@ -80,6 +80,19 @@
             grep -F 'Errors: 0  Failures: 0' results.txt
             cp results.txt "$out"
           '';
+
+          benchmarks = pkgs.runCommand "aoc-runner-registered-benchmarks" {
+            nativeBuildInputs = [ runner workerGhc ];
+          } ''
+            mkdir -p "$TMPDIR/puzzles/2099/day01/haskell"
+            runghc ${./test/DependencyFixture.hs} > "$TMPDIR/puzzles/2099/day01/haskell/Solution.hs"
+            printf abc > "$TMPDIR/puzzles/2099/day01/haskell/input.txt"
+            aoc bench --root "$TMPDIR/puzzles" --year 2099 --day 1 --plain > results.txt
+            grep -F 'Benchmarks 1/1: 2099/day1' results.txt
+            grep -F 'Tests: Passed' results.txt
+            grep -Fx abc "$TMPDIR/puzzles/2099/day01/haskell/benchmarks-ran"
+            cp results.txt "$out"
+          '';
         });
     in {
       packages = forAllSystems (system: {
@@ -101,6 +114,7 @@
         runner-tests = environments.${system}.tests;
         new-day-scaffold = environments.${system}.scaffold;
         framework-examples = environments.${system}.example;
+        registered-benchmarks = environments.${system}.benchmarks;
       });
     };
 }

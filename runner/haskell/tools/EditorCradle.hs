@@ -5,6 +5,7 @@ module Main (main) where
 
 import Control.Monad (filterM, unless)
 import Data.List (isPrefixOf, sort)
+import LanguageOptions (readLanguageOptions)
 import System.Directory
 import System.Environment (getArgs, getEnv, lookupEnv)
 import System.Exit (die)
@@ -49,17 +50,18 @@ configure root source = do
     createDirectoryIfMissing True cache
     -- Compile only our own local package; the repository-free config prevents downloads.
     cabal ["build", "lib:aoc-runner", "--offline", "-v0"]
-    cabal ["exec", "--offline", "--", "runghc", script, root, "--environment", environment]
+    cabal ["exec", "--offline", "--", "runghc", "-package=Cabal-syntax", "-i" ++ root </> "runner/haskell/tools", script, root, "--environment", environment]
     directory <- componentDirectory root absoluteSource
     sources <- haskellFiles (directory == root </> "runner/haskell/src") directory
     aliases <- mainAlias root cache directory sources
+    language <- readLanguageOptions (root </> "runner/haskell/aoc-runner.cabal")
     let localLibrary = directory == root </> "runner/haskell/src"
-        flags = ["-XGHC2021", "-i", "-i" ++ directory, "-i" ++ aliases, "-package-env", environment]
+        flags = language ++ ["-i", "-i" ++ directory, "-i" ++ root </> "runner/haskell/tools", "-i" ++ aliases, "-package-env", environment]
     output <- getEnv "HIE_BIOS_OUTPUT"
     writeFile output (unlines (flags ++ (if localLibrary then ["-hide-package", "aoc-runner"] else ["-package", "aoc-runner"]) ++ sources))
     dependencies <- lookupEnv "HIE_BIOS_DEPS"
     librarySources <- haskellFiles True (root </> "runner/haskell/src")
-    let tracked = [root </> "cabal.project", root </> "cabal.project.local", root </> "runner/haskell/cabal.config", root </> "runner/haskell/aoc-runner.cabal", root </> "runner/haskell/README.md", root </> "runner/haskell/templates/Solution.hs", root </> "runner/haskell/hie-bios", script] ++ librarySources ++ sources
+    let tracked = [root </> "cabal.project", root </> "cabal.project.local", root </> "runner/haskell/cabal.config", root </> "runner/haskell/aoc-runner.cabal", root </> "runner/haskell/README.md", root </> "runner/haskell/templates/Solution.hs", root </> "runner/haskell/hie-bios", root </> "runner/haskell/tools/LanguageOptions.hs", script] ++ librarySources ++ sources
     maybe (pure ()) (\path -> writeFile path (unlines tracked)) dependencies
 
 {- | Select the runner component or nearest Solution.hs directory, isolating module names.

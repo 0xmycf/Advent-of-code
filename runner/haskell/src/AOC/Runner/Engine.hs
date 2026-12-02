@@ -1,8 +1,9 @@
 -- | Preflight, compilation and concurrent execution through a ReaderT environment.
-module AOC.Runner.Engine (runRunner) where
+module AOC.Runner.Engine (runRunner, runRunnerWithBenchmarks) where
 
 import AOC.Runner.Discovery
 import AOC.Runner.Display
+import AOC.Runner.Language (languageOptions)
 import AOC.Runner.Process
 import AOC.Runner.Types
 import Control.Concurrent (threadDelay)
@@ -31,13 +32,23 @@ Returns False for missing inputs, unavailable parts, build/test/run failures
 or timeouts. Independent puzzles still finish. Temporary builds are removed.
 -}
 runRunner :: Options -> IO Bool
-runRunner options = do
+runRunner = runConfigured False
+
+{- | Run selected solutions/tests, then their benchmarks if the normal phase succeeds.
+Benchmarks run one at a time after the display thread stops; failures return False.
+-}
+runRunnerWithBenchmarks :: Options -> IO Bool
+runRunnerWithBenchmarks = runConfigured True
+
+-- | Resolve the puzzle root and select whether the final benchmark phase is enabled.
+runConfigured :: Bool -> Options -> IO Bool
+runConfigured includeBenchmarks options = do
     root <- makeAbsolute (rootDirectory options)
-    runReaderT run (options{rootDirectory = root})
+    runReaderT (run includeBenchmarks) (options{rootDirectory = root})
 
 -- | Execute the configured stages; ReaderT keeps configuration explicit and immutable.
-run :: ReaderT Options IO Bool
-run = do
+run :: Bool -> ReaderT Options IO Bool
+run includeBenchmarks = do
     options <- ask
     liftIO $ withSystemTempDirectory "aoc-runner" $ \tmp -> do
         puzzles <- discover (rootDirectory options) (selection options)
@@ -50,24 +61,51 @@ run = do
             Left problem -> putStrLn (identity puzzle ++ ": " ++ problem)
             Right _ -> pure ()
         builds <- forM (zip [0 :: Int ..] inputs) $ \(index, (puzzle, content)) ->
-            prepare options (tmp </> show index) puzzle content
+            prepare includeBenchmarks options (tmp </> show index) puzzle content
         let failures = [(puzzle, problem) | Left (puzzle, problem) <- builds]
             ready = [prepared | Right prepared <- builds]
         mapM_ (\(puzzle, problem) -> putStrLn (identity puzzle ++ ": " ++ problem)) failures
-        let jobs =
-                [Job puzzle task Waiting | Prepared puzzle _ _ tasks <- ready, task <- tasks]
+        let normalWork = [(puzzle, binary, input, task) | Prepared puzzle binary input tasks <- ready, task <- tasks, task /= BenchmarksTask]
+            benchmarkWork = [(puzzle, binary, input, BenchmarksTask) | Prepared puzzle binary input tasks <- ready, BenchmarksTask <- tasks]
+            jobs =
+                [Job puzzle task Waiting | (puzzle, _, _, task) <- normalWork]
                     ++ [Job puzzle SetupTask (Rejected problem) | (puzzle, problem) <- failures]
         state <- newTVarIO jobs
         terminal <- (&&) <$> hIsTerminalDevice stdout <*> hSupportsANSI stdout
         let live = terminal && not (plainOutput options)
         good <- bracket_ (when live (putStr "\ESC[?1049h" >> hideCursor)) (when live (showCursor >> putStr "\ESC[?1049l")) $
             withAsync (displayLoop live state) $ \_ -> do
-                outcomes <- mapConcurrently (execute options state) [(puzzle, binary, input, task) | Prepared puzzle binary input tasks <- ready, task <- tasks]
+                outcomes <- mapConcurrently (execute options state) normalWork
                 pure (and outcomes)
         finalJobs <- readTVarIO state
         now <- monotonicSeconds
         putStr (renderProgress live now finalJobs)
-        pure (not (null puzzles) && null failures && good)
+        let normalSuccess = not (null puzzles) && null failures && good
+        benchmarkSuccess <-
+            if not includeBenchmarks
+                then pure True
+                else if not normalSuccess
+                    then putStrLn "Benchmarks skipped: compilation, parts or tests failed." >> pure False
+                    else runBenchmarkPhase live options benchmarkWork
+        pure (normalSuccess && benchmarkSuccess)
+
+{- | Execute benchmarks serially, with static announcements before each measurement.
+All output rendering happens between workers, with no background display thread.
+-}
+runBenchmarkPhase :: Bool -> Options -> [(Puzzle, FilePath, Either String String, Task)] -> IO Bool
+runBenchmarkPhase colour options work = do
+    when (null work) (putStrLn "No benchmarks registered for the selected puzzles.")
+    outcomes <- forM (zip [1 :: Int ..] work) $ \(index, item@(puzzle, _, _, task)) -> do
+        putStrLn ("Benchmarks " ++ show index ++ "/" ++ show (length work) ++ ": " ++ identity puzzle)
+        hFlush stdout
+        state <- newTVarIO [Job puzzle task Waiting]
+        good <- execute options state item
+        jobs <- readTVarIO state
+        now <- monotonicSeconds
+        putStr (renderProgress colour now jobs)
+        hFlush stdout
+        pure good
+    pure (and outcomes)
 
 -- | Human-readable identity for build and preflight diagnostics.
 identity :: Puzzle -> String
@@ -76,8 +114,8 @@ identity puzzle = show (puzzleYear puzzle) ++ "/day" ++ show (puzzleDay puzzle)
 {- | Compile one worker, excluding build/metadata time from solution timings.
 Standard entries provide capabilities through a small, fixed metadata protocol.
 -}
-prepare :: Options -> FilePath -> Puzzle -> Either String String -> IO (Either (Puzzle, String) Prepared)
-prepare options directory puzzle input = handleIO $ do
+prepare :: Bool -> Options -> FilePath -> Puzzle -> Either String String -> IO (Either (Puzzle, String) Prepared)
+prepare includeBenchmarks options directory puzzle input = handleIO $ do
     createDirectoryIfMissing True directory
     (compiler, prefix, compilerDirectory) <- compilerCommand
     let binary = directory </> "puzzle"
@@ -87,13 +125,12 @@ prepare options directory puzzle input = handleIO $ do
             , "-O2"
             , "-threaded"
             , "-v0"
-            , "-XGHC2021"
             , "-outputdir"
             , directory
             , "-i" ++ puzzleDirectory puzzle
             , "-o"
             , binary
-            ]
+            ] ++ languageOptions
         bad message = Left (puzzle, message)
     case puzzleSource puzzle of
         Legacy entry
@@ -121,9 +158,9 @@ prepare options directory puzzle input = handleIO $ do
                 else do
                     metadata <- runProcessTimed (Just 5) (puzzleDirectory puzzle) binary ["--describe"] ""
                     case (processExit metadata, readMaybe (processOutput metadata)) of
-                        (Just ExitSuccess, Just (hasA, hasB, hasTests)) -> do
+                        (Just ExitSuccess, Just (hasA, hasB, hasTests, hasBenchmarks)) -> do
                             let parts = selectedParts (selection options)
-                                tasks = map PartTask parts ++ [TestsTask | hasTests]
+                                tasks = map PartTask parts ++ [TestsTask | hasTests] ++ [BenchmarksTask | includeBenchmarks && hasBenchmarks]
                                 missing = [show part | part <- parts, not (if part == A then hasA else hasB)]
                             -- Keep unavailable requested parts as jobs: the worker reports failure,
                             -- while implemented parts and all tests still execute independently.
@@ -176,6 +213,7 @@ arguments :: Task -> [String]
 arguments (PartTask A) = ["a"]
 arguments (PartTask B) = ["b"]
 arguments TestsTask = ["--tests"]
+arguments BenchmarksTask = ["--benchmarks"]
 arguments LegacyTask = []
 arguments SetupTask = []
 

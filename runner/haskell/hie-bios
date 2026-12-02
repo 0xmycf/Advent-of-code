@@ -2,4 +2,4 @@
 # Resolve the helper relative to this script, including when an editor starts elsewhere.
 set -eu
 runner_directory=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-exec runghc "$runner_directory/tools/EditorCradle.hs" "$runner_directory/../.." "$@"
+exec runghc -package=Cabal-syntax "-i$runner_directory/tools" "$runner_directory/tools/EditorCradle.hs" "$runner_directory/../.." "$@"

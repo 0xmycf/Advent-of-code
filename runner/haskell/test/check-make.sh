@@ -41,6 +41,12 @@ expect_line 'arg=2026'
 expect_line 'arg=--day'
 expect_line 'arg=1'
 
+output=$(make -s -C "$fixture/2026" bench DAY=1 CABAL="$fixture/cabal")
+expect_line "cwd=$fixture"
+expect_line 'arg=bench'
+expect_line 'arg=2026'
+expect_line 'arg=1'
+
 output=$(make -s -C "$fixture/2026" new DAY=2 NO_INPUT=1 CABAL="$fixture/cabal")
 expect_line 'arg=new'
 expect_line 'arg=2026'

@@ -59,6 +59,7 @@ renderProgress colour now jobs =
     label (PartTask A) = "Part A: "
     label (PartTask B) = "Part B: "
     label TestsTask = "Tests: "
+    label BenchmarksTask = "Benchmarks: "
     label SetupTask = "Setup: "
     label LegacyTask = "Legacy (combined): "
 
@@ -66,4 +67,4 @@ renderProgress colour now jobs =
 This prevents solution diagnostics from injecting terminal control sequences.
 -}
 clean :: String -> String
-clean = concatMap (\c -> if c == '\n' then "\n  " else if c >= ' ' && c /= '\DEL' then [c] else "?") . reverse . dropWhile (`elem` "\n\r") . reverse
+clean = concatMap (\c -> if c == '\n' then "\n  " else if c >= ' ' && c /= '\DEL' then [c] else "?") . reverse . dropWhile (`elem` ("\n\r" :: String)) . reverse
