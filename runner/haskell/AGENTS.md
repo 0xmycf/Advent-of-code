@@ -86,8 +86,8 @@ package database; preserve it. Do not install missing packages without approval.
 Use the pinned flake when the matching compiler/dependencies are available:
 
 ```sh
-nix develop --offline path:./runner/haskell
-nix flake check --offline --no-write-lock-file path:./runner/haskell
+nix develop --offline .
+nix flake check --offline --no-write-lock-file .
 ```
 
 If offline Nix lacks dependencies, obtain approval before allowing downloads.

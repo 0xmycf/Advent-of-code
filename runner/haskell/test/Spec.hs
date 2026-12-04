@@ -23,6 +23,7 @@ import System.Directory (createDirectoryIfMissing, doesFileExist)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
+import Data.Text qualified as Text
 import Test.Tasty
 import Test.Tasty.HUnit
 import TestInputSpec qualified
@@ -262,6 +263,19 @@ main =
                 assertBool "full cube includes centre" (centre `elem` includingCenter)
                 assertBool "full cube contains the axis neighbours" (all (`elem` includingCenter) axes)
             , testCase "safe chunks handle empty input" $ Lib.groupNs 3 ([] :: [Int]) @?= Just []
+            , testCase "base conversion reads digits across bases" $ do
+                map (Lib.toBase 8) [0 .. 7] @?= [0 .. 7]
+                map (Lib.toBase 8) [8, 9, 10] @?= [10, 11, 12]
+                Lib.toBase 2 5 @?= 101
+                Lib.fromBase 8 12 @?= Just 10
+                Lib.fromBase 8 9 @?= Nothing
+                all (\n -> Lib.fromBase 8 (Lib.toBase 8 n) == Just n) [0 .. 200] @?= True
+            , testCase "bitmask helpers enumerate and apply masks" $ do
+                Lib.bitmask "ab" @?= [[True, True], [True, False], [False, True], [False, False]]
+                Lib.applyMask (+ 1) (* 2) [True, False, True] [1, 2, 3 :: Int] @?= [2, 4, 4]
+                Lib.applyMaskId (+ 1) [False, True] [1, 2 :: Int] @?= [1, 3]
+                Lib.allIndexes 'c' '_' (Text.pack "abcdefchaic") @?= [2, 6, 10]
+                Lib.allIndexes 'x' '_' (Text.pack "abc") @?= []
             ]
 
 -- | Create an empty source at a relative fixture path beneath the test root.

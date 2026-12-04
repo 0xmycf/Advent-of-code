@@ -19,6 +19,7 @@ cabal --config-file=runner/haskell/cabal.config run aoc --offline -- --year 2024
 | 2   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day02/haskell/Solution.hs)        | made some silly mistakes, but it all went well! I also wrote too much code for just a simple day.          |
 | 3   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day03/haskell/Solution.hs)        | -          |
 | 4   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day04/haskell/Solution.hs)        | -          |
+| 5   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day05/haskell/Solution.hs)        | -          |
 
 # 2025
 

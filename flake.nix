@@ -18,10 +18,8 @@
           };
           haskell = pkgs.haskell.packages.ghc9103;
           source = pkgs.lib.cleanSourceWith {
-            src = ./.;
-            filter = path: type:
-              pkgs.lib.cleanSourceFilter path type
-              && !(builtins.elem (baseNameOf path) [ "flake.nix" "flake.lock" ]);
+            src = ./runner/haskell;
+            filter = pkgs.lib.cleanSourceFilter;
           };
           definition = haskell.callCabal2nix "aoc-runner" source { };
 
@@ -51,13 +49,23 @@
               pkgs.curl
               haskell.haskell-language-server
             ];
+
+            # Open the editor on the repository root when entering the shell.
+            # Skipped for non-interactive uses such as `--command`, and when
+            # already inside a shell started from here.
+            shellHook = ''
+              if [ -t 0 ] && [ -z "$AOC_ZED_OPENED" ] && command -v zed >/dev/null 2>&1; then
+                export AOC_ZED_OPENED=1
+                zed . >/dev/null 2>&1 || true
+              fi
+            '';
           };
 
           tests = pkgs.runCommand "aoc-runner-tests" {
             nativeBuildInputs = [ workerGhc pkgs.bash pkgs.coreutils ];
           } ''
             ghc -package aoc-runner -e 'mapM_ putStrLn AOC.Runner.Language.languageOptions' > language-options
-            ghc @language-options -threaded -O1 -i${./test} -outputdir . ${./test}/Spec.hs -o runner-tests
+            ghc @language-options -threaded -O1 -i${./runner/haskell/test} -outputdir . ${./runner/haskell/test}/Spec.hs -o runner-tests
             ./runner-tests
             touch "$out"
           '';
@@ -91,7 +99,7 @@
           example = pkgs.runCommand "aoc-runner-framework-examples" {
             nativeBuildInputs = [ runner ];
           } ''
-            aoc --root ${./examples} --plain > results.txt
+            aoc --root ${./runner/haskell/examples} --plain > results.txt
             grep -F '2/2 puzzles finished' results.txt
             grep -F '+++ OK, passed 100 tests.' results.txt
             grep -F 'Errors: 0  Failures: 0' results.txt
@@ -102,7 +110,7 @@
             nativeBuildInputs = [ runner workerGhc ];
           } ''
             mkdir -p "$TMPDIR/puzzles/2099/day01/haskell"
-            runghc ${./test/DependencyFixture.hs} > "$TMPDIR/puzzles/2099/day01/haskell/Solution.hs"
+            runghc ${./runner/haskell/test/DependencyFixture.hs} > "$TMPDIR/puzzles/2099/day01/haskell/Solution.hs"
             printf abc > "$TMPDIR/puzzles/2099/day01/haskell/input.txt"
             aoc bench --root "$TMPDIR/puzzles" --year 2099 --day 1 --plain > results.txt
             grep -F 'Benchmarks 1/1: 2099/day1' results.txt

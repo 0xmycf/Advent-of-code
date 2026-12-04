@@ -39,9 +39,16 @@ module Lib
     intersections,
     (/\),
     (\/),
+    toBase,
+    fromBase,
+    bitmask,
+    applyMask,
+    applyMaskId,
+    allIndexes,
   )
 where
 
+import Control.Monad (replicateM)
 import Data.Bifunctor (Bifunctor, bimap)
 import Data.Bits (Bits (shiftL, (.|.)))
 import Data.Char (ord)
@@ -53,9 +60,12 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Text qualified as Text
 import Data.Void (Void)
 import Linear (V2 (V2))
 import Linear.V3 (V3 (..))
+import Numeric.Optics (base, decimal)
+import Optics (re, review, (%), (^?))
 import Test.QuickCheck (Function)
 import Text.Megaparsec qualified as MP
 import Text.Megaparsec.Char qualified as MC
@@ -280,3 +290,51 @@ intersections = List.foldl1' Set.intersection
 -- | Operator for @Set.union@
 (\/) :: (Ord a) => Set a -> Set a -> Set a
 (\/) = Set.union
+
+-- | @toBase b n@ renders @n@ in base @b@ (2 to 10) and reads the digits back as a
+-- decimal number, so @toBase 8 10 == 12@ (assuming @n@ is written in base 10).
+toBase :: Int -> Int -> Int
+toBase b num = read (review (base b) num)
+
+-- | Inverse of 'toBase': reads the decimal digits of @n@ as a base @b@ number.
+-- 'Nothing' if a digit is not valid in that base, so @fromBase 8 12 == Just 10@
+-- and @fromBase 8 9 == Nothing@.
+fromBase :: Int -> Int -> Maybe Int
+fromBase b num = num ^? re decimal % base b
+
+-- | Creates all bitmasks [Bool] for the input list.
+-- >>> bitmask [1,2,3]
+-- [[True,True,True],[True,True,False],[True,False,True],[True,False,False],[False,True,True],[False,True,False],[False,False,True],[False,False,False]]
+bitmask :: [a] -> [[Bool]]
+bitmask xs = replicateM (length xs) [True, False]
+
+-- | caller must ensure that @length mask == length xs@
+-- f is applyed for truthy values, g for falsy
+applyMask :: (a -> b) -> (a -> b) -> [Bool] -> [a] -> [b]
+applyMask f g mask xs =
+  map
+    (\(bl, v) -> if bl then f v else g v)
+    (mask `zip` xs)
+
+-- | 'applyMask' with @g = id@.
+applyMaskId :: (a -> a) -> [Bool] -> [a] -> [a]
+applyMaskId f mask xs = applyMask f id mask xs
+{-# INLINE applyMaskId #-}
+
+-- | Finds all indexes of the character @c@ in the text, in ascending order.
+-- @r@ is only used as a placeholder while scanning and must differ from @c@.
+-- >>> allIndexes 'c' '_' (Text.pack "abcdefchaic")
+-- [2,6,10]
+allIndexes :: Char -> Char -> Text.Text -> [Int]
+allIndexes c r txt
+  | c == r = error "needle must differ from replacement"
+  | otherwise = reverse $ go txt []
+  where
+    r' = Text.singleton r
+    go t acc =
+      case Text.findIndex (== c) t of
+        Nothing -> acc
+        Just idx ->
+          let (hd, tl) = Text.splitAt idx t
+              new = hd <> r' <> Text.drop 1 tl
+           in go new (idx : acc)

@@ -7,29 +7,29 @@ explicitly by your environment. The current machine already supplies them.
 
 ## Nix environment and package
 
-The runner has its own pinned `runner/haskell/flake.nix` and `runner/haskell/flake.lock`, using
+The runner has its own pinned `flake.nix` and `flake.lock` at the repository root, using
 GHC 9.10.3 with matching Haskell Language Server. It supports Apple Silicon and
 Intel macOS, and aarch64/x86_64 Linux. From the repository root:
 
 ```sh
 # Enter the environment, then use the existing Make/Cabal commands.
-nix develop path:./runner/haskell
+nix develop .
 make example
 make test
 make check-editor
 
 # Alternatively, run a command in the environment without entering a shell.
-nix develop path:./runner/haskell --command make new YEAR=2026 DAY=1
+nix develop . --command make new YEAR=2026 DAY=1
 make new YEAR=2026 DAY=1 NO_INPUT=1
 make run YEAR=2024 DAY=11 PART=b
 
 # Build or run the packaged executable with its runtime compiler and library.
-nix build path:./runner/haskell
-nix run path:./runner/haskell -- guide
-nix run path:./runner/haskell -- --root runner/haskell/examples --plain
+nix build .
+nix run . -- guide
+nix run . -- --root runner/haskell/examples --plain
 
 # Run the regression suite and the QuickCheck/HUnit examples through Nix.
-nix flake check path:./runner/haskell
+nix flake check .
 ```
 
 The explicit `path:` form also works while the flake files are uncommitted.
@@ -63,7 +63,7 @@ in Nixpkgs, without enabling unrelated unfree packages.
 From the repository root, enter the Nix environment once and create a Haskell day:
 
 ```sh
-nix develop path:./runner/haskell
+nix develop .
 make new YEAR=2026 DAY=1
 ```
 
@@ -74,7 +74,7 @@ aoc new --year 2026 --day 1
 # Or through Cabal:
 cabal --config-file=runner/haskell/cabal.config run aoc --offline -- new --year 2026 --day 1
 # Or through the Nix package:
-nix run path:./runner/haskell -- new --year 2026 --day 1
+nix run . -- new --year 2026 --day 1
 ```
 
 This creates `2026/day01/haskell/Solution.hs` and, when the input is released and
@@ -753,7 +753,7 @@ The year must remain inside this checkout; copying it elsewhere does not carry
 the library or editor configuration with it. For example, from the repository root:
 
 ```sh
-nix develop path:./runner/haskell
+nix develop .
 make new YEAR=2026 DAY=1 NO_INPUT=1
 cd 2026
 # Open this directory with your editor's command, e.g. `code .` or `zed .`.
@@ -848,7 +848,7 @@ can import them directly:
 | Module | Contents and compatibility |
 | --- | --- |
 | `Search` | `bfs`, `bfsParents`, `bfsWithCount`; paths remain **goal to start**, as in 2022/2023. Duplicate neighbours are enqueued only once. The count excludes the start and discovered goal nodes. |
-| `Lib` | Megaparsec helpers, `FromChar`/`FromString` parsing classes, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, `pointsWhere` grid point sets, chunking, tuples, ranges and set operations. `groupNs n []` correctly returns `Just []` for positive `n`. |
+| `Lib` | Megaparsec helpers, `FromChar`/`FromString` parsing classes, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, `pointsWhere` grid point sets, chunking, tuples, ranges, set operations, base conversion (`toBase`/`fromBase`) and bitmask helpers (`bitmask`, `applyMask`, `allIndexes`). `groupNs n []` correctly returns `Just []` for positive `n`. |
 | `Debug` | `js`, `ts` and `ghciSol` for interactive debugging. |
 | `AOC.Solution` | The year-independent part and test registration contract. |
 
