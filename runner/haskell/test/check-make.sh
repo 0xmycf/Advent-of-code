@@ -68,6 +68,30 @@ for target in build test guide; do
     expect_line "cwd=$fixture"
 done
 
+# A selected test invocation must run puzzle tests, never the scaffold command
+# or the runner-maintenance preflight (which exercises simulated downloads).
+for location in "$fixture" "$fixture/2026"; do
+    output=$(make -s -C "$location" test YEAR=2026 DAY=2 CABAL="$fixture/cabal")
+    expect_line 'arg=test'
+    expect_line 'arg=--year'
+    expect_line 'arg=2026'
+    expect_line 'arg=--day'
+    expect_line 'arg=2'
+    case "$output" in
+        *'Make preflight ran'*|*'arg=new'*|*'arg=all'*)
+            printf 'Selected tests invoked maintenance or scaffolding\n' >&2; exit 1 ;;
+    esac
+done
+
+output=$(make -s -C "$fixture/2026" test DAY=1 CABAL="$fixture/cabal")
+expect_line 'arg=test'
+expect_line 'arg=2026'
+expect_line 'arg=1'
+
+output=$(make -s -C "$fixture" test YEAR=2026 CABAL="$fixture/cabal")
+expect_line 'arg=test'
+expect_line 'arg=2026'
+
 output=$(make -s -C "$fixture" run DAY=1 CABAL="$fixture/cabal")
 case "$output" in
     *arg=--year*) printf 'Root invocation unexpectedly inferred a year\n' >&2; exit 1 ;;

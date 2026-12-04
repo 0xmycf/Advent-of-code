@@ -1,5 +1,5 @@
 -- | Preflight, compilation and concurrent execution through a ReaderT environment.
-module AOC.Runner.Engine (runRunner, runRunnerWithBenchmarks) where
+module AOC.Runner.Engine (runRunner, runRunnerTests, runRunnerWithBenchmarks) where
 
 import AOC.Runner.Discovery
 import AOC.Runner.Display
@@ -27,41 +27,51 @@ import Text.Read (readMaybe)
 -- | Prepared executable, its loaded input and supported jobs.
 data Prepared = Prepared Puzzle FilePath (Either String String) [Task]
 
+-- | Select normal execution, registered tests alone, or a final benchmark phase.
+data RunMode = Solutions | TestsOnly | Benchmarks deriving (Eq)
+
 {- | Discover all requested sources, read every input, then build and run them.
 Returns False for missing inputs, unavailable parts, build/test/run failures
 or timeouts. Independent puzzles still finish. Temporary builds are removed.
 -}
 runRunner :: Options -> IO Bool
-runRunner = runConfigured False
+runRunner = runConfigured Solutions
+
+{- | Compile selected days and run only their registered tests, concurrently.
+Never read real puzzle inputs or request downloads. Missing tests, compilation
+failures, failing tests and timeouts return False. Test callbacks load samples.
+-}
+runRunnerTests :: Options -> IO Bool
+runRunnerTests = runConfigured TestsOnly
 
 {- | Run selected solutions/tests, then their benchmarks if the normal phase succeeds.
 Benchmarks run one at a time after the display thread stops; failures return False.
 -}
 runRunnerWithBenchmarks :: Options -> IO Bool
-runRunnerWithBenchmarks = runConfigured True
+runRunnerWithBenchmarks = runConfigured Benchmarks
 
--- | Resolve the puzzle root and select whether the final benchmark phase is enabled.
-runConfigured :: Bool -> Options -> IO Bool
-runConfigured includeBenchmarks options = do
+-- | Resolve the puzzle root and execute the chosen solutions/tests/benchmark mode.
+runConfigured :: RunMode -> Options -> IO Bool
+runConfigured mode options = do
     root <- makeAbsolute (rootDirectory options)
-    runReaderT (run includeBenchmarks) (options{rootDirectory = root})
+    runReaderT (run mode) (options{rootDirectory = root})
 
 -- | Execute the configured stages; ReaderT keeps configuration explicit and immutable.
-run :: Bool -> ReaderT Options IO Bool
-run includeBenchmarks = do
+run :: RunMode -> ReaderT Options IO Bool
+run mode = do
     options <- ask
     liftIO $ withSystemTempDirectory "aoc-runner" $ \tmp -> do
         puzzles <- discover (rootDirectory options) (selection options)
         when (null puzzles) (putStrLn "No matching Haskell puzzles found.")
         inputs <- forM puzzles $ \puzzle -> do
-            content <- loadInput (rootDirectory options) puzzle
+            content <- if mode == TestsOnly then pure (Right "") else loadInput (rootDirectory options) puzzle
             pure (puzzle, content)
-        -- Every input is read before compilation or execution starts.
+        -- Normal runs read inputs before compilation; tests-only skips them entirely.
         forM_ inputs $ \(puzzle, content) -> case content of
             Left problem -> putStrLn (identity puzzle ++ ": " ++ problem)
             Right _ -> pure ()
         builds <- forM (zip [0 :: Int ..] inputs) $ \(index, (puzzle, content)) ->
-            prepare includeBenchmarks options (tmp </> show index) puzzle content
+            prepare mode options (tmp </> show index) puzzle content
         let failures = [(puzzle, problem) | Left (puzzle, problem) <- builds]
             ready = [prepared | Right prepared <- builds]
         mapM_ (\(puzzle, problem) -> putStrLn (identity puzzle ++ ": " ++ problem)) failures
@@ -82,7 +92,7 @@ run includeBenchmarks = do
         putStr (renderProgress live now finalJobs)
         let normalSuccess = not (null puzzles) && null failures && good
         benchmarkSuccess <-
-            if not includeBenchmarks
+            if mode /= Benchmarks
                 then pure True
                 else if not normalSuccess
                     then putStrLn "Benchmarks skipped: compilation, parts or tests failed." >> pure False
@@ -114,8 +124,8 @@ identity puzzle = show (puzzleYear puzzle) ++ "/day" ++ show (puzzleDay puzzle)
 {- | Compile one worker, excluding build/metadata time from solution timings.
 Standard entries provide capabilities through a small, fixed metadata protocol.
 -}
-prepare :: Bool -> Options -> FilePath -> Puzzle -> Either String String -> IO (Either (Puzzle, String) Prepared)
-prepare includeBenchmarks options directory puzzle input = handleIO $ do
+prepare :: RunMode -> Options -> FilePath -> Puzzle -> Either String String -> IO (Either (Puzzle, String) Prepared)
+prepare mode options directory puzzle input = handleIO $ do
     createDirectoryIfMissing True directory
     (compiler, prefix, compilerDirectory) <- compilerCommand
     let binary = directory </> "puzzle"
@@ -134,6 +144,7 @@ prepare includeBenchmarks options directory puzzle input = handleIO $ do
         bad message = Left (puzzle, message)
     case puzzleSource puzzle of
         Legacy entry
+            | mode == TestsOnly -> pure (bad "Standalone sources do not register tests; add a Solution.hs adapter.")
             | not (allowLegacy options) -> pure (bad "Standalone Haskell source found; add Solution.hs, or use --legacy for its original combined main.")
             | selectPart (selection options) /= Nothing -> pure (bad "Legacy mains cannot select parts; add a Solution.hs adapter.")
             | otherwise -> do
@@ -159,13 +170,15 @@ prepare includeBenchmarks options directory puzzle input = handleIO $ do
                     metadata <- runProcessTimed (Just 5) (puzzleDirectory puzzle) binary ["--describe"] ""
                     case (processExit metadata, readMaybe (processOutput metadata)) of
                         (Just ExitSuccess, Just (hasA, hasB, hasTests, hasBenchmarks)) -> do
-                            let parts = selectedParts (selection options)
-                                tasks = map PartTask parts ++ [TestsTask | hasTests] ++ [BenchmarksTask | includeBenchmarks && hasBenchmarks]
+                            let parts = if mode == TestsOnly then [] else selectedParts (selection options)
+                                tasks = map PartTask parts ++ [TestsTask | hasTests] ++ [BenchmarksTask | mode == Benchmarks && hasBenchmarks]
                                 missing = [show part | part <- parts, not (if part == A then hasA else hasB)]
                             -- Keep unavailable requested parts as jobs: the worker reports failure,
                             -- while implemented parts and all tests still execute independently.
                             unless (null missing) (putStrLn (identity puzzle ++ ": unavailable parts " ++ intercalate ", " missing))
-                            pure (Right (Prepared puzzle binary input tasks))
+                            pure $ if mode == TestsOnly && not hasTests
+                                then bad "No tests registered for this puzzle."
+                                else Right (Prepared puzzle binary input tasks)
                         _ -> pure (bad ("Invalid solution metadata: " ++ processOutput metadata))
   where
     handleIO :: IO (Either (Puzzle, String) Prepared) -> IO (Either (Puzzle, String) Prepared)

@@ -208,6 +208,18 @@ make test
 make check-editor
 ```
 
+To run only a puzzle's registered tests, use `make test YEAR=2026 DAY=1`,
+or `make test DAY=1` inside `2026/`. The binary equivalent is
+`aoc test --year 2026 --day 1`. Tests use their registered sample files;
+this command never reads real puzzle inputs, downloads inputs, runs puzzle
+parts or invokes benchmarks. Selected test suites run concurrently. Missing
+registrations, test failures and timeouts produce a nonzero exit code.
+
+At the repository root, `make test` without year/day filters runs the runner's
+regression suite. Its download tests use fake transports and synthetic tokens;
+their simulated download messages are not Advent of Code requests. Inside a
+year directory, the inferred year selects that year's puzzle tests.
+
 You can also run these shortcuts inside a year directory. Its small Makefile
 includes the root shortcuts and defaults `YEAR` to the directory name:
 
@@ -837,7 +849,7 @@ can import them directly:
 | --- | --- |
 | `Search` | `bfs`, `bfsParents`, `bfsWithCount`; paths remain **goal to start**, as in 2022/2023. Duplicate neighbours are enqueued only once. The count excludes the start and discovered goal nodes. |
 | `Lib` | Megaparsec helpers, `FromChar`/`FromString` parsing classes, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, `pointsWhere` grid point sets, chunking, tuples, ranges and set operations. `groupNs n []` correctly returns `Just []` for positive `n`. |
-| `Debug` | `js` and `ghciSol` for interactive debugging. |
+| `Debug` | `js`, `ts` and `ghciSol` for interactive debugging. |
 | `AOC.Solution` | The year-independent part and test registration contract. |
 
 Neighbour helper names use a dimension suffix. `IncludingCenter` makes it

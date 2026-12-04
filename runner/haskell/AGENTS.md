@@ -72,6 +72,7 @@ Run from the repository root:
 ```sh
 make build
 make test          # Make checks plus the Cabal regression suite
+make test YEAR=2099 DAY=1 PUZZLE_ROOT=runner/haskell/examples # Selected sample tests only
 make example       # Real CLI, synthetic QuickCheck/HUnit fixtures
 make bench YEAR=... DAY=... # Explicit user benchmarks after successful parts/tests
 make check-editor  # Real HLS checks from root and a year directory

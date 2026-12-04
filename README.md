@@ -18,6 +18,7 @@ cabal --config-file=runner/haskell/cabal.config run aoc --offline -- --year 2024
 | 1   | Haskell & Wyrm (mostly js bindings for the loops)  | [wyrm](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day01/wyrm/Day01.wyrm) [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day01/haskell/Solution.hs)        | -          |
 | 2   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day02/haskell/Solution.hs)        | made some silly mistakes, but it all went well! I also wrote too much code for just a simple day.          |
 | 3   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day03/haskell/Solution.hs)        | -          |
+| 4   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day04/haskell/Solution.hs)        | -          |
 
 # 2025
 

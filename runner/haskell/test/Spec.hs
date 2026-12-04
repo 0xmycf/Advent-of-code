@@ -12,6 +12,7 @@ import AOC.Solution qualified as AOC
 import BenchmarkSpec qualified
 import Control.Concurrent.Async (concurrently)
 import Data.List (isInfixOf, nub)
+import Debug qualified
 import DependencySpec qualified
 import Lib qualified
 import NewSpec qualified
@@ -25,6 +26,7 @@ import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
 import TestInputSpec qualified
+import TestsOnlySpec qualified
 
 -- | Run the runner's regression suite; failed assertions produce a nonzero exit.
 main :: IO ()
@@ -33,6 +35,7 @@ main =
         testGroup
             "runner"
             [ TestInputSpec.tests
+            , TestsOnlySpec.tests
             , DependencySpec.tests
             , BenchmarkSpec.tests
             , ParserSpec.tests
@@ -42,6 +45,8 @@ main =
                 case AOC.tests puzzle of
                     Just action -> action
                     Nothing -> assertFailure "Test action was not registered"
+            , testCase "ts traces a value and returns it unchanged" $
+                Debug.ts [1, 2, 3 :: Int] @?= [1, 2, 3]
             , testCase "guide subcommand is parsed independently of puzzle options" $
                 case execParserPure defaultPrefs (info commandParser mempty) ["guide"] of
                     Success Guide -> pure ()

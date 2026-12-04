@@ -45,6 +45,7 @@ help:
 	  'make guide                       Print the complete runner guide' \
 	  'make build                       Build the runner and shared library' \
 	  'make test                        Run the runner regression suite' \
+	  'make test YEAR=2026 DAY=1         Run selected puzzle tests; no input download' \
 	  'make check-editor                Verify HLS support for solutions' \
 	  'At the repository root, omitted filters select all matching puzzles.' \
 	  'Puzzle and cookie paths are relative to the repository root.'
@@ -74,8 +75,12 @@ build:
 	cd $(call quote,$(AOC_ROOT)) && $(CABAL_PROJECT) build all --offline
 
 test:
+ifneq ($(strip $(YEAR)$(DAY)),)
+	cd $(call quote,$(AOC_ROOT)) && $(AOC) test $(RUN_FLAGS) $(ARGS)
+else
 	cd $(call quote,$(AOC_ROOT)) && sh runner/haskell/test/check-make.sh
 	cd $(call quote,$(AOC_ROOT)) && $(CABAL_PROJECT) test all --offline --test-show-details=direct
+endif
 
 check-editor:
 	cd $(call quote,$(AOC_ROOT)) && ./runner/haskell/test/check-editor.sh
