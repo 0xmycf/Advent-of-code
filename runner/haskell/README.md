@@ -199,7 +199,7 @@ make run YEAR=2024 DAY=11 PART=b
 make run YEAR=2024                 # Every Haskell day, both parts
 make run YEAR=2024 DAY=9 TIMEOUT=180
 make run YEAR=2026 TIMEOUT=none    # No runtime deadline
-make bench YEAR=2026 DAY=1        # Parts/tests first, then serial benchmarks
+make bench YEAR=2026 DAY=1        # Tests first, then serial benchmarks
 make run PUZZLE_ROOT=runner/haskell/examples ARGS=--plain
 make example                     # Self-contained example, including its tests
 make guide
@@ -228,7 +228,7 @@ cd 2026
 make new DAY=1 NO_INPUT=1
 make run DAY=1
 make run DAY=1 PART=b
-make bench DAY=1                 # Optional registered benchmarks, after parts/tests
+make bench DAY=1                 # Tests, then optional registered benchmarks (ARGS=--strict: skip on failure)
 make run                         # Every Haskell day in 2026
 make run YEAR=2024 DAY=7          # Explicit YEAR overrides the directory
 make test
@@ -721,19 +721,20 @@ aoc bench --year 2026 --day 1 --timeout 180
 ```
 
 `make run` does not invoke benchmarks. The explicit `bench` command first compiles
-all selected workers, runs their selected parts and registered tests in parallel,
-and waits for that entire phase to finish successfully. It then stops the progress
+all selected workers and runs their registered tests in parallel; it never runs the
+parts themselves. It waits for the tests to finish, then stops the progress
 thread and runs one day's benchmark action at a time in year/day order. Results
 and static announcements are printed between benchmark workers, never by a redraw
 thread during measurement. Other parts, tests, builds and benchmark actions from
 this runner are not competing with the measured action.
 
-Failed compilation, parts or tests skip the benchmark phase and return nonzero.
+By default, failed compilation or tests only print a yellow warning and the
+benchmarks still run. With `--strict` (`make bench ARGS=--strict`) they skip the
+benchmark phase and return nonzero.
 A failing or timed-out benchmark returns nonzero after later registered benchmarks
 finish. The normal per-worker timeout applies to the complete day's benchmark
 action too: 60 seconds by default, configurable with `TIMEOUT`/`--timeout`, including
-`none`. The part filter selects the solution runs; the registered benchmark action
-still controls its own benchmark cases. If no selected day registers benchmarks,
+`none`. The registered benchmark action controls its own benchmark cases. If no selected day registers benchmarks,
 the command reports that after the normal phase.
 
 Callbacks receive no internal worker arguments, so Criterion's `defaultMain` does
@@ -848,7 +849,7 @@ can import them directly:
 | Module | Contents and compatibility |
 | --- | --- |
 | `Search` | `bfs`, `bfsParents`, `bfsWithCount`; paths remain **goal to start**, as in 2022/2023. Duplicate neighbours are enqueued only once. The count excludes the start and discovered goal nodes. |
-| `Lib` | Megaparsec helpers, `FromChar`/`FromString` parsing classes, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, `pointsWhere` grid point sets, chunking, tuples, ranges, set operations, base conversion (`toBase`/`fromBase`) and bitmask helpers (`bitmask`, `applyMask`, `allIndexes`). `groupNs n []` correctly returns `Just []` for positive `n`. |
+| `Lib` | Megaparsec helpers, `FromChar`/`FromString` parsing classes, linear `V2`/`V3` points and grids, neighbourhoods, frequencies, `pointsWhere` grid point sets, chunking, tuples, ranges, set operations, base conversion (`toBase`/`fromBase`), bitmask helpers (`bitmask`, `applyMask`, `allIndexes`), the Gauss sum `gauss` and inclusive range checks (`contains`, `containsV2`). `groupNs n []` correctly returns `Just []` for positive `n`. |
 | `Debug` | `js`, `ts` and `ghciSol` for interactive debugging. |
 | `AOC.Solution` | The year-independent part and test registration contract. |
 

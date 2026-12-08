@@ -15,6 +15,7 @@ import Data.List (isInfixOf, nub)
 import Debug qualified
 import DependencySpec qualified
 import Lib qualified
+import Linear.V2 (V2 (V2))
 import NewSpec qualified
 import ParserSpec qualified
 import Options.Applicative (ParserResult (..), defaultPrefs, execParserPure, info)
@@ -276,6 +277,15 @@ main =
                 Lib.applyMaskId (+ 1) [False, True] [1, 2 :: Int] @?= [1, 3]
                 Lib.allIndexes 'c' '_' (Text.pack "abcdefchaic") @?= [2, 6, 10]
                 Lib.allIndexes 'x' '_' (Text.pack "abc") @?= []
+            , testCase "gauss sums one to n and clamps negatives to zero" $ do
+                map Lib.gauss [0, 1, 2, 3, 4, 5 :: Int] @?= [0, 1, 3, 6, 10, 15]
+                map Lib.gauss [-1, -2 :: Int] @?= [0, 0]
+                Lib.gauss (100000000 :: Int) @?= 5000000050000000
+            , testCase "contains and containsV2 treat both ends as inside" $ do
+                map (`Lib.contains` (3, 5)) [2, 3, 4, 5, 6 :: Int] @?= [False, True, True, True, False]
+                map (Lib.containsV2 (V2 3 5)) [2, 3, 4, 5, 6 :: Int] @?= [False, True, True, True, False]
+                all (\i -> Lib.contains i (-2, 7) == Lib.containsV2 (V2 (-2) 7) (i :: Int)) [-5 .. 10] @?= True
+                Lib.contains (4 :: Int) (5, 3) @?= False
             ]
 
 -- | Create an empty source at a relative fixture path beneath the test root.

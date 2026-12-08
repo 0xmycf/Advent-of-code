@@ -45,6 +45,9 @@ module Lib
     applyMask,
     applyMaskId,
     allIndexes,
+    gauss,
+    contains,
+    containsV2,
   )
 where
 
@@ -116,10 +119,12 @@ getLines = fmap lines . readFile
 -- | Run a Megaparsec parser on its stream, returning a result or located errors.
 parse :: (MP.Stream s) => MP.Parsec Void s a -> s -> Either (MP.ParseErrorBundle s Void) a
 parse rule = MP.parse rule "(source)"
+{-# INLINEABLE parse #-}
 
 -- | maps indexed
 mapIdx :: (a -> Int -> b) -> [a] -> [b]
 mapIdx f l = zipWith f l [0 ..]
+{-# INLINE mapIdx #-}
 
 -- | parses a list like 1,2,3,4,5 to [1,2,3,4,5]
 commaListParser :: String -> IO (Either (MP.ParseErrorBundle String Void) [Int])
@@ -152,6 +157,7 @@ int = do
   sign <- MP.option "" (MC.string "-")
   digits <- MP.some MC.digitChar
   pure (read (sign ++ digits))
+{-# INLINEABLE int #-}
 
 -- | Creates a bitmask out of the char using the ord function.
 --
@@ -159,10 +165,12 @@ int = do
 -- 97
 maskChar :: Integer -> Char -> Integer
 maskChar acc c = acc .|. 1 `shiftL` (ord c - 97)
+{-# INLINE maskChar #-}
 
 -- | Frequency Map
 frequencyMap :: (Foldable f, Ord a) => f a -> Map a Int
 frequencyMap = Map.fromListWith (+) . map (\x -> (x, 1)) . toList
+{-# INLINEABLE frequencyMap #-}
 
 newtype FrequencyMap a = FrequencyMap {freqmap :: Map a Int}
   deriving newtype (Show)
@@ -170,6 +178,7 @@ newtype FrequencyMap a = FrequencyMap {freqmap :: Map a Int}
 -- | Making a new frequency map
 newFrequencyMap :: (Foldable f, Ord a) => f a -> FrequencyMap a
 newFrequencyMap = FrequencyMap . Map.fromListWith (+) . map (\x -> (x, 1)) . toList
+{-# INLINEABLE newFrequencyMap #-}
 
 mostX :: FrequencyMap a -> (Int -> Int -> Ordering) -> [a]
 mostX FrequencyMap {freqmap} comp = map fst $ sortBy (\(_, a) (_, b) -> comp a b) $ Map.toList freqmap
@@ -209,6 +218,7 @@ binToDec xs = go (0 :: Integer) (reverse xs)
 -- | gets parallel (to x/y axis) perpendicular vectors to the input Coordinate
 getNeighbors2D :: (Num a) => V2 a -> [V2 a]
 getNeighbors2D (V2 a b) = [V2 a (b - 1), V2 (a + 1) b, V2 a (b + 1), V2 (a - 1) b]
+{-# INLINEABLE getNeighbors2D #-}
 
 -- | gets parallel (to x/y/z axis) perpendicular vectors to the input Coordinate
 getNeighbors3D :: (Num a) => V3 a -> [V3 a]
@@ -216,22 +226,27 @@ getNeighbors3D (V3 a b c) =
   [V3 (a + x) b c | x <- [1, -1]]
     ++ [V3 a (b + y) c | y <- [1, -1]]
     ++ [V3 a b (c + z) | z <- [1, -1]]
+{-# INLINEABLE getNeighbors3D #-}
 
 -- | Return all 27 positions in the 3D cube around the input, including its centre.
 getAllNeighborsIncludingCenter3D :: (Num a) => V3 a -> [V3 a]
 getAllNeighborsIncludingCenter3D (V3 a b c) = [V3 (a + x) (b + y) (c + z) | x <- [1, 0, -1], y <- [1, 0, -1], z <- [1, 0, -1]]
+{-# INLINEABLE getAllNeighborsIncludingCenter3D #-}
 
 -- | gets neighbors parallel to x/y axis as well as the vectors in 45 degree angle relative to those.
 getAllNeighbors2D :: (Num a) => V2 a -> [V2 a]
 getAllNeighbors2D (V2 a b) = [V2 a (b - 1), V2 (a - 1) (b - 1), V2 (a + 1) b, V2 (a + 1) (b + 1), V2 a (b + 1), V2 (a - 1) (b + 1), V2 (a - 1) b, V2 (a + 1) (b - 1)]
+{-# INLINEABLE getAllNeighbors2D #-}
 
 -- | gets all Points in a 3x3 field, where the center is the input Point
 getAllNeighborsIncludingCenter2D :: V2 Int -> [V2 Int]
 getAllNeighborsIncludingCenter2D (V2 a b) = [V2 x y | x <- [a - 1, a, a + 1], y <- [b - 1, b, b + 1]]
+{-# INLINE getAllNeighborsIncludingCenter2D #-}
 
 -- | Integer division, rounded up.
 updiv :: (Integral a) => a -> a -> a
 updiv a b = if a `mod` b == 0 then a `div` b else (a `div` b) + 1
+{-# INLINE updiv #-}
 
 -- | unsafe split of a list into chunks of provided size
 -- throws an error if n < 1
@@ -240,6 +255,7 @@ groupN _ [] = []
 groupN n l
   | n > 0 = take n l : groupN n (drop n l)
   | otherwise = error "Negative or zero n"
+{-# INLINEABLE groupN #-}
 
 -- | safely splits a list into chunks of the provided Int = n
 -- returns Nothing if the list is not evenly divisible by n or n < 1
@@ -249,22 +265,26 @@ groupNs n l
       && length l `mod` n == 0 =
       Just $ groupN n l
   | otherwise = Nothing
+{-# INLINEABLE groupNs #-}
 
 -- | converts a list of exactly 2 elements into a tuple
 -- returns Nothing if the list is bigger or smaller than 2
 tuple2 :: [a] -> Maybe (a, a)
 tuple2 [a, b] = Just (a, b)
 tuple2 _ = Nothing
+{-# INLINE tuple2 #-}
 
 -- | converts a list of exactly 3 elements into a tuple
 -- returns Nothing if the list is bigger or smaller than 3
 tuple3 :: [a] -> Maybe (a, a, a)
 tuple3 [a, b, c] = Just (a, b, c)
 tuple3 _ = Nothing
+{-# INLINE tuple3 #-}
 
 -- | Like takeWhile, but includes the first element that fails the predicate.
 takeWhileOneMore :: (a -> Bool) -> [a] -> [a]
 takeWhileOneMore p = foldr (\x ys -> if p x then x : ys else [x]) []
+{-# INLINE takeWhileOneMore #-}
 
 -- | Makes a list of the arguments.
 --  If the the first arguemnt is higher it flips them.
@@ -273,23 +293,28 @@ takeWhileOneMore p = foldr (\x ys -> if p x then x : ys else [x]) []
 --  range 3 0 == [0..3] == range 0 3
 range :: (Ord a, Enum a) => a -> a -> [a]
 range x y = if x <= y then [x .. y] else [y .. x]
+{-# INLINEABLE range #-}
 
 -- | Shorthand for bimap f f
 -- Same as join bimap
 both :: (Bifunctor p) => (c -> d) -> p c c -> p d d
 both f = bimap f f
+{-# INLINE both #-}
 
 -- | Set.intersection for a nonempty list of sets.
 intersections :: (Ord a) => [Set a] -> Set a
 intersections = List.foldl1' Set.intersection
+{-# INLINEABLE intersections #-}
 
 -- | Operator for @Set.intersection@
 (/\) :: (Ord a) => Set a -> Set a -> Set a
 (/\) = Set.intersection
+{-# INLINE (/\) #-}
 
 -- | Operator for @Set.union@
 (\/) :: (Ord a) => Set a -> Set a -> Set a
 (\/) = Set.union
+{-# INLINE (\/) #-}
 
 -- | @toBase b n@ renders @n@ in base @b@ (2 to 10) and reads the digits back as a
 -- decimal number, so @toBase 8 10 == 12@ (assuming @n@ is written in base 10).
@@ -307,6 +332,7 @@ fromBase b num = num ^? re decimal % base b
 -- [[True,True,True],[True,True,False],[True,False,True],[True,False,False],[False,True,True],[False,True,False],[False,False,True],[False,False,False]]
 bitmask :: [a] -> [[Bool]]
 bitmask xs = replicateM (length xs) [True, False]
+{-# INLINEABLE bitmask #-}
 
 -- | caller must ensure that @length mask == length xs@
 -- f is applyed for truthy values, g for falsy
@@ -315,6 +341,7 @@ applyMask f g mask xs =
   map
     (\(bl, v) -> if bl then f v else g v)
     (mask `zip` xs)
+{-# INLINE applyMask #-}
 
 -- | 'applyMask' with @g = id@.
 applyMaskId :: (a -> a) -> [Bool] -> [a] -> [a]
@@ -338,3 +365,35 @@ allIndexes c r txt
           let (hd, tl) = Text.splitAt idx t
               new = hd <> r' <> Text.drop 1 tl
            in go new (idx : acc)
+
+-- | Gauss sum: @gauss n@ is @1 + 2 + .. + n@. Negative inputs give 0.
+--
+-- >>> gauss 3
+-- 6
+-- >>> fmap gauss [ 0, -1, -2 ]
+-- [0,0,0]
+gauss :: (Integral a) => a -> a
+gauss n
+  | n < 0 = 0
+  | otherwise = (n * (n + 1)) `div` 2
+{-# INLINEABLE gauss #-}
+
+-- | Is the value inside the inclusive range @(a, b)@?
+--
+-- >>> contains 3 (3, 5)
+-- True
+-- >>> contains 6 (3, 5)
+-- False
+contains :: (Ord a) => a -> (a, a) -> Bool
+contains i (a, b) = a <= i && i <= b
+{-# INLINE contains #-}
+
+-- | Like 'contains', but the inclusive range is a 'V2'.
+--
+-- >>> containsV2 5 (V2 3 5)
+-- True
+-- >>> containsV2 2 (V2 3 5)
+-- False
+containsV2 :: (Ord a) => a -> V2 a -> Bool
+containsV2 i (V2 a b) = a <= i && i <= b
+{-# INLINE containsV2 #-}

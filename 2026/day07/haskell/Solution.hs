@@ -1,12 +1,29 @@
+{-
+== 2026 -- Day 07 ==
+Benchmarks: benchmarking Parse
+  time                 1.203 ms   (1.193 ms .. 1.215 ms)
+                       1.000 R²   (0.999 R² .. 1.000 R²)
+  mean                 1.191 ms   (1.187 ms .. 1.196 ms)
+  std dev              13.44 μs   (10.19 μs .. 19.67 μs)
+  
+  benchmarking Part A
+  time                 1.144 ms   (1.136 ms .. 1.153 ms)
+                       0.999 R²   (0.999 R² .. 1.000 R²)
+  mean                 1.142 ms   (1.136 ms .. 1.148 ms)
+  std dev              21.67 μs   (17.99 μs .. 26.53 μs) [took 10.24s]
+-}
 -- | Advent of Code 2026, day 07.
 module Solution (solution) where
 
 import AOC.Solution qualified as AOC
+import Control.DeepSeq (NFData)
 import Control.Monad (when)
+import Criterion.Main (bench, defaultMain, nf)
 import Data.List (intercalate)
 import Data.List.Split (splitOn)
 import Data.Map qualified as Map
 import Data.Set qualified as Set
+import GHC.Generics (Generic)
 import Lib (Point)
 import Linear (V2 (V2))
 import Test.QuickCheck (Positive (Positive), quickCheck)
@@ -25,7 +42,8 @@ data Input
   = IsAt Point
   | IsFrom String Point
   | IsBetween String String
-  deriving (Show, Eq, Ord)
+  deriving stock (Show, Eq, Ord, Generic)
+  deriving anyclass (NFData)
 
 parse :: String -> [(String, Input)]
 parse (filter (/= "\n") . lines -> inputs) = map go inputs
@@ -185,4 +203,8 @@ tests input = do
   pure ()
 
 benches :: String -> IO ()
-benches = undefined
+benches input =
+  defaultMain
+    [ bench "Parse" $ nf parse input,
+      bench "Part A" $ nf partA input
+    ]

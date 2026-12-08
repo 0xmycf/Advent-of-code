@@ -21,4 +21,4 @@ executeCommand Guide = putStr guideText
 executeCommand (New options) = newDay options >>= flip unless exitFailure
 executeCommand (Run options) = runRunner options >>= flip unless exitFailure
 executeCommand (Test options) = runRunnerTests options >>= flip unless exitFailure
-executeCommand (Bench options) = runRunnerWithBenchmarks options >>= flip unless exitFailure
+executeCommand (Bench options strict) = runRunnerWithBenchmarks strict options >>= flip unless exitFailure

@@ -22,6 +22,7 @@ cabal --config-file=runner/haskell/cabal.config run aoc --offline -- --year 2024
 | 5   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day05/haskell/Solution.hs)        | -          |
 | 6   |  |         | -          |
 | 7   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day07/haskell/Solution.hs)        | only part a          |
+| 8   | Haskell | [haskell](https://github.com/0xmycf/Advent-of-code/blob/main/2026/day08/haskell/Solution.hs)        | -          |
 
 # 2025
 

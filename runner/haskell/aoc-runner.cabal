@@ -60,6 +60,7 @@ common defaults
 library
   import: defaults
   hs-source-dirs: src, tools
+  ghc-options: -O2
   other-modules: LanguageOptions
   exposed-modules:
     AOC.Solution

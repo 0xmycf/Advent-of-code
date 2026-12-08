@@ -7,7 +7,7 @@ import Options.Applicative
 import Text.Read (readMaybe)
 
 -- | Print the guide, scaffold a day, run puzzles/tests or request benchmarks.
-data Command = Guide | New NewOptions | Run Options | Test Options | Bench Options deriving (Eq, Show)
+data Command = Guide | New NewOptions | Run Options | Test Options | Bench Options Bool deriving (Eq, Show)
 
 -- | Parse guide/new/test/bench commands or the flag-only puzzle invocation.
 commandParser :: Parser Command
@@ -15,7 +15,7 @@ commandParser =
     hsubparser
         ( command "guide" (info (pure Guide <**> helper) (progDesc "Print the complete runner guide"))
             <> command "new" (info ((New <$> newOptionsParser) <**> helper) (progDesc "Create a Haskell day and download its available input"))
-            <> command "bench" (info ((Bench <$> optionsParser) <**> helper) (progDesc "Run parts/tests, then registered benchmarks sequentially"))
+            <> command "bench" (info ((Bench <$> optionsParser <*> switch (long "strict" <> help "Skip benchmarks when compilation or tests fail (default: warn)")) <**> helper) (progDesc "Run registered tests (not parts), then registered benchmarks sequentially"))
             <> command "test" (info ((Test <$> optionsParser) <**> helper) (progDesc "Run only registered puzzle tests; never read or download puzzle inputs"))
         )
         <|> (Run <$> optionsParser)

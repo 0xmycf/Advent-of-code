@@ -39,8 +39,9 @@ the real input. Keep the default 60-second task deadline and red timings over
 15 seconds, with the existing CLI overrides.
 
 Optional `String -> IO ()` benchmarks are registered with `withBenchmarks` and
-run only through `aoc bench` / `make bench`. Complete all parts/tests successfully
-before starting the serial benchmark phase; stop the progress thread first.
+run only through `aoc bench` / `make bench`, which runs tests but never parts.
+Finish all tests before the serial benchmark phase; stop the progress thread first.
+Failed tests/compilation warn in yellow; `--strict` skips the benchmarks instead.
 Keep the original three-field `Solution` constructor compatible with existing days.
 Dependencies retain the useful 2019/2022/2023 packages and the owner's selected
 additions, including Hspec and Criterion. Use Megaparsec and Optics; `parsec` and
@@ -74,7 +75,7 @@ make build
 make test          # Make checks plus the Cabal regression suite
 make test YEAR=2099 DAY=1 PUZZLE_ROOT=runner/haskell/examples # Selected sample tests only
 make example       # Real CLI, synthetic QuickCheck/HUnit fixtures
-make bench YEAR=... DAY=... # Explicit user benchmarks after successful parts/tests
+make bench YEAR=... DAY=... # Tests, then explicit user benchmarks (--strict: only if tests pass)
 make check-editor  # Real HLS checks from root and a year directory
 cabal --config-file=runner/haskell/cabal.config build all --offline --ghc-options=-Werror
 ```

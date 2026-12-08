@@ -20,7 +20,7 @@ tests = testGroup "solution dependencies"
             createDirectoryIfMissing True source
             writeFile (source </> "Solution.hs") solutionSource
             writeFile (source </> "input.txt") "abc"
-            runRunnerWithBenchmarks (Options root (Selection (Just 2046) (Just 1) Nothing) (Just 15) 60 True False)
+            runRunnerWithBenchmarks True (Options root (Selection (Just 2046) (Just 1) Nothing) (Just 15) 60 True False)
                 >>= (@?= True)
             readFile' (source </> "benchmarks-ran") >>= (@?= "abc")
     ]

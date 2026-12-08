@@ -9,6 +9,7 @@ import Data.Sequence qualified as Q
 -- path, or Nothing when no reachable node satisfies the predicate.
 bfs :: (Ord a) => (a -> [a]) -> (a -> Bool) -> a -> Maybe [a]
 bfs neighbours goal start = fst (bfsParents neighbours goal start)
+{-# INLINABLE bfs #-}
 
 -- | As bfs, also return the historical count: newly discovered non-goal nodes,
 -- excluding the start. Discovery stops when the first goal is dequeued.
@@ -17,6 +18,7 @@ bfsWithCount neighbours goal start = do
   let (path, parents) = bfsParents neighbours goal start
   found <- path
   pure (found, length (filter (\node -> node /= start && not (goal node)) (M.keys parents)))
+{-# INLINABLE bfsWithCount #-}
 
 -- | Return a shortest reversed path and discovered node-to-parent map.
 -- The start maps to Nothing; visited nodes are enqueued exactly once.
@@ -40,3 +42,4 @@ bfsParents neighbours goal start = search (M.singleton start Nothing) (Q.singlet
     -- Reconstruct a goal-to-start path through known parent links.
     path :: M.Map a (Maybe a) -> a -> [a]
     path parents node = node : maybe [] (path parents) (M.findWithDefault Nothing node parents)
+{-# INLINABLE bfsParents #-}

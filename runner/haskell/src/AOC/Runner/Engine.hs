@@ -28,7 +28,7 @@ import Text.Read (readMaybe)
 data Prepared = Prepared Puzzle FilePath (Either String String) [Task]
 
 -- | Select normal execution, registered tests alone, or a final benchmark phase.
-data RunMode = Solutions | TestsOnly | Benchmarks deriving (Eq)
+data RunMode = Solutions | TestsOnly | Benchmarks Bool deriving (Eq)
 
 {- | Discover all requested sources, read every input, then build and run them.
 Returns False for missing inputs, unavailable parts, build/test/run failures
@@ -44,11 +44,13 @@ failures, failing tests and timeouts return False. Test callbacks load samples.
 runRunnerTests :: Options -> IO Bool
 runRunnerTests = runConfigured TestsOnly
 
-{- | Run selected solutions/tests, then their benchmarks if the normal phase succeeds.
-Benchmarks run one at a time after the display thread stops; failures return False.
+{- | Run the selected days' tests (never their parts), then their benchmarks.
+With the strict flag, failed compilation or tests skip the benchmarks and return False;
+otherwise they only produce a yellow warning. Benchmarks run one at a time after the
+display thread stops; benchmark failures return False.
 -}
-runRunnerWithBenchmarks :: Options -> IO Bool
-runRunnerWithBenchmarks = runConfigured Benchmarks
+runRunnerWithBenchmarks :: Bool -> Options -> IO Bool
+runRunnerWithBenchmarks strict = runConfigured (Benchmarks strict)
 
 -- | Resolve the puzzle root and execute the chosen solutions/tests/benchmark mode.
 runConfigured :: RunMode -> Options -> IO Bool
@@ -91,13 +93,15 @@ run mode = do
         now <- monotonicSeconds
         putStr (renderProgress live now finalJobs)
         let normalSuccess = not (null puzzles) && null failures && good
-        benchmarkSuccess <-
-            if mode /= Benchmarks
-                then pure True
-                else if not normalSuccess
-                    then putStrLn "Benchmarks skipped: compilation, parts or tests failed." >> pure False
-                    else runBenchmarkPhase live options benchmarkWork
-        pure (normalSuccess && benchmarkSuccess)
+        case mode of
+            Benchmarks strict
+                | normalSuccess -> runBenchmarkPhase live options benchmarkWork
+                | strict -> putStrLn "Benchmarks skipped: compilation or tests failed (--strict)." >> pure False
+                | null puzzles -> pure False
+                | otherwise -> do
+                    putStrLn (yellow live "Warning: compilation or tests failed; running benchmarks anyway (use --strict to skip).")
+                    runBenchmarkPhase live options benchmarkWork
+            _ -> pure normalSuccess
 
 {- | Execute benchmarks serially, with static announcements before each measurement.
 All output rendering happens between workers, with no background display thread.
@@ -116,6 +120,11 @@ runBenchmarkPhase colour options work = do
         hFlush stdout
         pure good
     pure (and outcomes)
+
+-- | Wrap a message in ANSI yellow when colour is enabled.
+yellow :: Bool -> String -> String
+yellow True message = "\ESC[33m" ++ message ++ "\ESC[0m"
+yellow False message = message
 
 -- | Human-readable identity for build and preflight diagnostics.
 identity :: Puzzle -> String
@@ -170,8 +179,9 @@ prepare mode options directory puzzle input = handleIO $ do
                     metadata <- runProcessTimed (Just 5) (puzzleDirectory puzzle) binary ["--describe"] ""
                     case (processExit metadata, readMaybe (processOutput metadata)) of
                         (Just ExitSuccess, Just (hasA, hasB, hasTests, hasBenchmarks)) -> do
-                            let parts = if mode == TestsOnly then [] else selectedParts (selection options)
-                                tasks = map PartTask parts ++ [TestsTask | hasTests] ++ [BenchmarksTask | mode == Benchmarks && hasBenchmarks]
+                            let benching = case mode of Benchmarks _ -> True; _ -> False
+                                parts = if mode == TestsOnly || benching then [] else selectedParts (selection options)
+                                tasks = map PartTask parts ++ [TestsTask | hasTests] ++ [BenchmarksTask | benching && hasBenchmarks]
                                 missing = [show part | part <- parts, not (if part == A then hasA else hasB)]
                             -- Keep unavailable requested parts as jobs: the worker reports failure,
                             -- while implemented parts and all tests still execute independently.
