@@ -195,6 +195,11 @@ bench "Parse" $ nf (parse . lines) input
   part of the work.
 - If the result cannot have an `NFData` instance, or there is no parsing step
   separate from the solving, add none and say why.
+- A separate Parse benchmark adds little when each part re-parses the input and
+  parsing is nearly all of that part's time (the solving step is negligible). Then
+  add none and say so in the report. Keep an existing one; do not delete it. Note
+  that `nf` also times the full forcing of the result, which a lazy part benchmark
+  skips, so "Parse" can legitimately come out slower than "Part A".
 
 Benchmark after the cleanup, so the numbers describe the final code:
 
